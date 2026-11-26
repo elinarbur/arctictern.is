@@ -1,0 +1,56 @@
+<% const ta = t.portal.account; const leaf = chain[0]; const issuer = chain[1]; const display_name = staff.kind === 'password' ? ta.password_user : staff.name; %>
+<%- include('../partials/top', { page_title: ta.nav.profile }) %>
+<%
+    const status_style = (s) => s === 'ok' ? 'bg-green-100 text-green-900' : 'bg-red-50 text-red-800';
+    const row = "flex justify-between gap-4";
+%>
+
+<h1 class="text-2xl font-semibold"><%= display_name %></h1>
+<% if (staff.email) { %><p class="mt-1 text-black/60"><%= staff.email %></p><% } %>
+
+<div class="mt-6 grid gap-4 lg:grid-cols-3">
+    <section class="bg-white p-6">
+        <h2 class="text-lg font-semibold"><%= ta.user %></h2>
+        <dl class="mt-4 space-y-3 text-sm">
+            <div class="<%= row %>"><dt class="text-black/60"><%= ta.name %></dt><dd class="text-right font-medium"><%= display_name %></dd></div>
+            <div class="<%= row %>"><dt class="text-black/60"><%= ta.email %></dt><dd class="truncate text-right"><%= staff.email || '–' %></dd></div>
+        </dl>
+    </section>
+
+    <section class="bg-white p-6">
+        <h2 class="text-lg font-semibold"><%= ta.session %></h2>
+        <dl class="mt-4 space-y-3 text-sm">
+            <div class="<%= row %>"><dt class="text-black/60"><%= ta.signed_in_at %></dt><dd class="text-right"><%= datetime(session.signed_in_at) %></dd></div>
+            <div class="<%= row %>"><dt class="text-black/60"><%= ta.session_expires %></dt><dd class="text-right"><%= datetime(session.expires_at) %></dd></div>
+            <div class="<%= row %>"><dt class="text-black/60"><%= ta.auth_method %></dt><dd class="text-right"><%= ta.auth[session.mode] %></dd></div>
+        </dl>
+    </section>
+
+    <% if (!leaf) { %>
+    <section class="bg-white p-6">
+        <h2 class="text-lg font-semibold"><%= ta.certificate %></h2>
+        <p class="mt-4 text-sm leading-6 text-black/60"><%= ta.no_certificate %></p>
+    </section>
+    <% } else { %>
+    <section class="flex flex-col bg-white p-6">
+        <div class="flex items-center justify-between gap-4">
+            <h2 class="text-lg font-semibold"><%= ta.certificate %></h2>
+            <span class="px-2 py-0.5 text-xs font-medium <%= status_style(leaf.status) %>"><%= ta.cert.statuses[leaf.status] %></span>
+        </div>
+        <dl class="mt-4 space-y-3 text-sm">
+            <div class="<%= row %>"><dt class="text-black/60"><%= ta.cert.issued_by %></dt><dd class="truncate text-right"><%= issuer ? issuer.common_name : leaf.issuer_dn %></dd></div>
+            <div class="<%= row %>"><dt class="text-black/60"><%= ta.cert.fields.valid_to %></dt><dd class="text-right"><%= datetime(leaf.not_after) %></dd></div>
+            <div class="<%= row %>"><dt class="text-black/60"><%= ta.cert.fields.serial %></dt><dd class="truncate text-right font-mono text-[13px]"><%= leaf.serial %></dd></div>
+            <div>
+                <dt class="text-black/60"><%= ta.cert.fields.thumbprint_sha256 %></dt>
+                <dd class="mt-0.5 font-mono text-[13px] break-all"><%= leaf.thumbprint_sha256 %></dd>
+            </div>
+        </dl>
+        <a href="<%= url(component_base + '/skilriki') %>" class="mt-5 flex w-fit items-center gap-2 bg-black px-4 py-2.5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+            <%- include('../partials/icon', { name: 'certificate', cls: 'size-4' }) %> <%= ta.view_certificate %>
+        </a>
+    </section>
+    <% } %>
+</div>
+
+<%- include('../partials/bottom') %>

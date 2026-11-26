@@ -1,0 +1,97 @@
+<% const tp = t.portal.payments; const pay = pay_url(link.id); %>
+<%- include('../partials/top', { page_title: link.title }) %>
+
+<a href="<%= url(component_base + '/hlekkir') %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= tp.nav.links %>
+</a>
+
+<% if (just_created) { %>
+<div class="mt-4 flex items-center gap-2 bg-green-100 p-3 text-sm text-green-900">
+    <%- include('../partials/icon', { name: 'check', cls: 'size-5 shrink-0' }) %>
+    <span><%= tp.detail.created_notice %></span>
+</div>
+<% } %>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-[2fr_1fr]">
+    <section class="bg-white p-6 sm:p-8">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0">
+                <div class="flex items-center gap-3">
+                    <h1 class="text-2xl font-semibold"><%= link.title %></h1>
+                    <%- include('../partials/status', { kind: 'link', value: link.status }) %>
+                </div>
+                <% if (link.description) { %><p class="mt-1 text-black/60"><%= link.description %></p><% } %>
+            </div>
+            <p class="text-3xl font-semibold tabular-nums"><%= money(link) %></p>
+        </div>
+
+        <div class="mt-8">
+            <p class="mb-1.5 text-sm text-black/60"><%= tp.detail.url %></p>
+            <div class="flex gap-2">
+                <input readonly value="<%= pay %>" class="block h-11 min-w-0 flex-1 bg-gray-100 px-3 font-mono text-sm focus:outline-none" onclick="this.select()" />
+                <button
+                    type="button"
+                    data-copy="<%= pay %>"
+                    data-copied="<%= tp.copied %>"
+                    class="flex h-11 shrink-0 items-center gap-2 bg-black px-4 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"
+                >
+                    <%- include('../partials/icon', { name: 'copy', cls: 'size-4' }) %> <span data-copy-label><%= tp.copy %></span>
+                </button>
+            </div>
+            <a href="<%= pay %>" target="_blank" rel="noopener" hx-boost="false" class="at--custom-link mt-3 inline-flex items-center gap-1 text-sm">
+                <%= tp.open_page %> <%- include('../partials/icon', { name: 'external', cls: 'size-3.5' }) %>
+            </a>
+        </div>
+    </section>
+
+    <section class="bg-white p-6 sm:p-8">
+        <dl class="space-y-3 text-sm">
+            <div class="flex justify-between gap-4">
+                <dt class="text-black/60"><%= tp.columns.reference %></dt>
+                <dd class="text-right font-medium tabular-nums"><%= link.reference || '–' %></dd>
+            </div>
+            <div class="flex justify-between gap-4">
+                <dt class="text-black/60"><%= tp.columns.created %></dt>
+                <dd class="text-right"><%= datetime(link.created_at) %></dd>
+            </div>
+            <div class="flex justify-between gap-4">
+                <dt class="text-black/60"><%= tp.columns.expires %></dt>
+                <dd class="text-right"><%= link.expires_at ? datetime(link.expires_at) : tp.never %></dd>
+            </div>
+            <% if (link.paid_at) { %>
+            <div class="flex justify-between gap-4">
+                <dt class="text-black/60"><%= tp.link_status.paid %></dt>
+                <dd class="text-right"><%= datetime(link.paid_at) %></dd>
+            </div>
+            <% } %>
+            <div class="flex justify-between gap-4">
+                <dt class="text-black/60"><%= tp.form.email %></dt>
+                <dd class="truncate text-right"><%= link.email || '–' %></dd>
+            </div>
+        </dl>
+
+        <div class="mt-6">
+            <p class="text-xs text-black/50"><%= tp.details.attachments %></p>
+            <% if (!attachments.length) { %>
+            <p class="mt-1 text-sm text-black/30"><%= tp.details.no_attachments %></p>
+            <% } else { %>
+            <ul class="mt-1.5 space-y-1.5">
+                <% for (const a of attachments) { %><li><%- include('attachment', { a }) %></li><% } %>
+            </ul>
+            <% } %>
+        </div>
+
+        <% if (link.status === 'open') { %>
+        <form method="post" action="<%= url(component_base + '/hlekkir/' + link.id + '/loka') %>" class="mt-6" hx-confirm="<%= tp.detail.close_confirm %>">
+            <button type="submit" class="h-10 w-full bg-gray-100 px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= tp.detail.close %></button>
+        </form>
+        <% } %>
+    </section>
+</div>
+
+<section class="mt-4 bg-white">
+    <h2 class="px-6 pt-6 text-lg font-semibold"><%= tp.detail.attempts %></h2>
+    <%- include('payments-table', { rows: payments, show_link: false }) %>
+</section>
+
+<%- include('../partials/bottom') %>

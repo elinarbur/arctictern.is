@@ -35,7 +35,8 @@ model PaymentLink {
   created_at  DateTime  @default(now())
   updated_at  DateTime  @updatedAt
 
-  payments Payment[]
+  payments    Payment[]
+  attachments Attachment[]
 
   @@map("payment_links")
 }
@@ -85,9 +86,40 @@ model Payment {
   verifone_response  Json?
   error              String?
 
+  attachments        Attachment[]
+
   created_at         DateTime      @default(now())
   updated_at         DateTime      @updatedAt
 
   @@index([payable_kind, payable_id])
   @@map("payments")
+}
+
+enum AttachmentKind {
+  /// Uploaded with a payment link, e.g. the invoice being paid
+  INVOICE
+  /// Generated for a successful payment
+  RECEIPT
+  OTHER
+}
+
+/// A file kept with a payment link (invoice PDF) or a payment (receipt). Stored in the database; files are small.
+model Attachment {
+  id              String         @id @default(uuid())
+  kind            AttachmentKind
+  filename        String
+  content_type    String
+  size            Int
+  data            Bytes
+
+  payment_link_id String?
+  payment_link    PaymentLink?   @relation(fields: [payment_link_id], references: [id], onDelete: Cascade)
+  payment_id      String?
+  payment         Payment?       @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+
+  created_at      DateTime       @default(now())
+
+  @@index([payment_link_id])
+  @@index([payment_id])
+  @@map("attachments")
 }

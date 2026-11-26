@@ -2,12 +2,15 @@ import "@/src/env";
 import { with_locale } from "@/src/i18n";
 import { checkout_router } from "@/src/payments/checkout";
 import { payment_links } from "@/src/payments/links";
+import { portal_router } from "@/src/portal";
+import { init_portal_auth } from "@/src/portal/auth/mtls";
 import { services_router } from "@/src/routers/services";
 import { user_sites_router } from "@/src/routers/user-sites";
 import { web_services_router } from "@/src/routers/web-services";
 import { randomUUID } from "crypto";
 import express, { Request, Response } from "express";
 import { statSync } from "fs";
+import https from "https";
 import rateLimit from "express-rate-limit";
 
 const app = express();
@@ -72,6 +75,7 @@ pages.use("/vefthjonustur", web_services_router);
 pages.use("/thjonusta", services_router);
 pages.use(user_sites_router); // /~<user>/... (not linked from nav)
 pages.use("/greida/:id", checkout_router(payment_links)); // pay by link (not linked from nav)
+pages.use("/bakvinnsla", portal_router); // staff portal (not linked from nav; mTLS + sign-in, see src/portal/auth/mtls.ts)
 
 pages.get("/", (req: Request, res: Response) => {
     return res.render("content/home", {
@@ -130,9 +134,26 @@ app.use((req: Request, res: Response) => {
     });
 });
 
-app.listen(port, () => {
+// Express 5 hands listen errors (e.g. EADDRINUSE) to this callback instead of throwing; don't run half-started.
+app.listen(port, (err?: Error) => {
+    if (err) {
+        console.error(`Could not listen on port ${port}:`, err.message);
+        process.exit(1);
+    }
+
     console.log("Version:");
     console.log(process.env.SOURCE_COMMIT);
 
     console.log(`Server running at http://0.0.0.0:${port}`);
 });
+
+// The staff portal's mTLS port: same app, but over HTTPS asking for a client certificate (src/portal/auth/mtls.ts).
+init_portal_auth()
+    .then((portal) => {
+        if (!portal) return;
+        https
+            .createServer(portal.options, app)
+            .on("error", (err) => console.error(`[portal] could not listen on port ${portal.port}, portal is off:`, err.message))
+            .listen(portal.port);
+    })
+    .catch((err) => console.error("[portal] failed to start, portal is off:", err));

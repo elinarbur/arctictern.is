@@ -1,0 +1,9 @@
+<%# Certificate page for a session without a certificate (password sign-in). %>
+<%- include('../partials/top', { page_title: t.portal.account.nav.certificate }) %>
+
+<h1 class="text-2xl font-semibold"><%= t.portal.account.certificate %></h1>
+<section class="mt-6 max-w-2xl bg-white p-6">
+    <p class="text-sm leading-6 text-black/60"><%= t.portal.account.no_certificate %></p>
+</section>
+
+<%- include('../partials/bottom') %>

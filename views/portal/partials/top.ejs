@@ -1,0 +1,60 @@
+<%# Portal page start: <head>, the yellow top bar, the component's sub-navigation and <main>. Pair with bottom.ejs. %>
+<%- include('../../partials/doc-info') %>
+<% const pt = t.portal; %>
+<!DOCTYPE html>
+<html lang="<%= lang %>" data-hx-boost="true">
+    <head>
+        <%- include('../../partials/head', { html_title: `${typeof page_title === 'string' ? page_title + ' · ' : ''}${pt.sections[current_component]}` }) %>
+        <meta name="robots" content="noindex, nofollow" />
+        <%# In <head> so they load once; hx-boost only swaps <body>, and portal.js uses event delegation. %>
+        <script src="/public/static/js/lib/htmx.min.js" defer></script>
+        <script src="/public/static/js/portal.js?v=<%= css_version %>" defer></script>
+    </head>
+    <body class="flex min-h-dvh flex-col bg-gray-100 text-black antialiased">
+        <header class="relative z-30 bg-yellow-300">
+            <div class="flex h-16 items-center gap-3 px-3 sm:px-5">
+                <%- include('launcher') %>
+
+                <a href="<%= component_home %>" class="flex min-w-0 items-center gap-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" class="size-6 shrink-0" aria-hidden="true">
+                        <path d="M539.3 64.1C549.2 63.3 558.9 67.1 565.9 74.1C572.9 81.1 576.7 90.8 575.9 100.7C571.9 150 558.5 226.9 529.6 300.4C527.8 304.9 524.1 308.3 519.4 309.7L438.5 334C434.6 335.2 432 338.7 432 342.8C432 347.9 436.1 352 441.2 352L479.8 352C491.8 352 499.5 364.8 493.3 375.1C489.3 381.8 485 388.3 480.6 394.7C478.6 397.6 475.6 399.7 472.2 400.8L374.5 430C370.6 431.2 368 434.7 368 438.8C368 443.9 372.1 448 377.2 448L393.2 448C407.8 448 414.2 465.4 402 473.4C334 518.4 264.3 516.7 219.6 504.7C206.9 501.3 195.6 494.8 185.2 486.8L112 560C103.2 568.8 88.8 568.8 80 560C71.2 551.2 71.2 536.8 80 528L160 448L160.5 448.5C161.2 447.2 162.1 446 163.2 444.9L320 288C328.8 279.2 328.8 264.8 320 256C311.2 247.2 296.8 247.2 288 256L153.7 390.2C144.8 399.1 129.7 394.6 128.7 382C124.4 328.8 138 258.9 201.3 195.6C292.4 104.5 455.5 70.9 539.2 64.1z" />
+                    </svg>
+                    <span class="truncate text-lg font-semibold"><%= pt.name %></span>
+                    <span class="hidden truncate text-lg text-black/60 sm:inline"><%= pt.sections[current_component] %></span>
+                </a>
+
+                <div class="ml-auto flex items-center gap-5">
+                    <% for (const alt of alternates) { if (alt.current) continue; %>
+                    <a href="<%= alt.href %>" hreflang="<%= alt.locale %>" class="hidden text-sm text-black/60 hover:text-black sm:inline"><%= alt.name %></a>
+                    <% } %>
+                    <form method="post" action="<%= url(portal_root + '/utskraning') %>">
+                        <button type="submit" class="h-10 bg-black px-4 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85" title="<%= staff.name %>">
+                            <%= pt.sign_out %>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </header>
+
+        <nav class="bg-white">
+            <div class="flex h-12 items-stretch gap-6 overflow-x-auto px-4 text-sm font-medium sm:px-6">
+                <% for (const item of subnav) { %>
+                <a
+                    href="<%= item.href %>"
+                    class="relative flex shrink-0 items-center transition-colors duration-200 <%= item.active ? 'text-black' : 'text-black/55 hover:text-black' %>"
+                    <%= item.active ? 'aria-current=page' : '' %>
+                >
+                    <%= item.label %>
+                    <% if (item.active) { %><span class="absolute inset-x-0 bottom-0 h-1 bg-yellow-300"></span><% } %>
+                </a>
+                <% } %>
+            </div>
+        </nav>
+
+        <% if (demo_data) { %>
+        <div class="px-4 pt-6 sm:px-6">
+            <%- include('../../partials/notice', { text: pt.demo_data, class_name: 'text-sm' }) %>
+        </div>
+        <% } %>
+
+        <main class="flex-1 px-4 py-8 sm:px-6">

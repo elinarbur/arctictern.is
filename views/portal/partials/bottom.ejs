@@ -1,0 +1,12 @@
+        </main>
+
+        <footer class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pt-4 pb-8 text-xs text-black/50 sm:px-6">
+            <p>&copy; 2026 Arctic Tern ehf. · <%= t.portal.footer.version %> <span class="font-mono"><%= version %></span></p>
+            <div class="flex gap-4">
+                <a href="<%= url('/') %>" hx-boost="false" class="hover:text-black"><%= t.portal.footer.website %></a>
+                <a href="<%= url('/bilanir') %>" hx-boost="false" class="hover:text-black"><%= t.portal.footer.status %></a>
+                <a href="<%= url('/skjol/personuverndarstefna') %>" hx-boost="false" class="hover:text-black"><%= t.portal.footer.privacy %></a>
+            </div>
+        </footer>
+    </body>
+</html>

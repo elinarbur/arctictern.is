@@ -1,0 +1,58 @@
+<% const tp = t.portal.payments; %>
+<%- include('../partials/top', { page_title: tp.nav.links }) %>
+
+<div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="text-2xl font-semibold"><%= tp.nav.links %></h1>
+    <a href="<%= url(component_base + '/hlekkir/nyr') %>" class="flex items-center gap-2 bg-black px-4 py-2.5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+        <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= tp.new_link %>
+    </a>
+</div>
+
+<div class="mt-6 flex flex-wrap gap-2 text-sm">
+    <% for (const f of filters) { const active = f === filter; %>
+    <a
+        href="<%= url(component_base + '/hlekkir' + (f === 'all' ? '' : '?stada=' + f)) %>"
+        class="flex items-center gap-2 px-3 py-1.5 transition-colors duration-200 <%= active ? 'bg-black text-gray-100' : 'bg-white hover:bg-gray-200' %>"
+    >
+        <%= tp.filters[f] %>
+        <span class="tabular-nums <%= active ? 'text-gray-100/60' : 'text-black/40' %>"><%= counts[f] %></span>
+    </a>
+    <% } %>
+</div>
+
+<div class="mt-4 overflow-x-auto bg-white">
+    <% if (!links.length) { %>
+    <p class="p-6 text-sm text-black/50"><%= tp.empty_links %></p>
+    <% } else { %>
+    <table class="w-full text-left text-sm">
+        <thead class="text-xs text-black/50">
+            <tr>
+                <th class="px-6 pt-5 pb-2 font-medium"><%= tp.columns.title %></th>
+                <th class="hidden px-3 pt-5 pb-2 font-medium md:table-cell"><%= tp.columns.reference %></th>
+                <th class="hidden px-3 pt-5 pb-2 font-medium lg:table-cell"><%= tp.columns.created %></th>
+                <th class="hidden px-3 pt-5 pb-2 font-medium lg:table-cell"><%= tp.columns.expires %></th>
+                <th class="px-3 pt-5 pb-2 font-medium"><%= tp.columns.status %></th>
+                <th class="px-6 pt-5 pb-2 text-right font-medium"><%= tp.columns.amount %></th>
+            </tr>
+        </thead>
+        <tbody>
+            <% for (const l of links) { %>
+            <tr class="group relative transition-colors duration-200 hover:bg-yellow-50">
+                <td class="px-6 py-3">
+                    <a href="<%= url(component_base + '/hlekkir/' + l.id) %>" class="font-medium after:absolute after:inset-0"><%= l.title %></a>
+                    <% if (l.description) { %><p class="max-w-md truncate text-black/50"><%= l.description %></p><% } %>
+                </td>
+                <td class="hidden px-3 py-3 whitespace-nowrap tabular-nums md:table-cell"><%= l.reference || '' %></td>
+                <td class="hidden px-3 py-3 whitespace-nowrap text-black/60 lg:table-cell"><%= date(l.created_at) %></td>
+                <td class="hidden px-3 py-3 whitespace-nowrap text-black/60 lg:table-cell"><%= l.expires_at ? date(l.expires_at) : tp.never %></td>
+                <td class="px-3 py-3"><%- include('../partials/status', { kind: 'link', value: l.status }) %></td>
+                <td class="px-6 py-3 text-right font-medium whitespace-nowrap tabular-nums"><%= money(l) %></td>
+            </tr>
+            <% } %>
+        </tbody>
+    </table>
+    <div class="h-3"></div>
+    <% } %>
+</div>
+
+<%- include('../partials/bottom') %>

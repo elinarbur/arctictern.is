@@ -1,0 +1,81 @@
+<%# Component launcher: the 9-dot button and its dropdown (static/js/portal.js opens, closes and filters it). %>
+<% const pt = t.portal; %>
+<div class="relative" data-launcher>
+    <button
+        type="button"
+        class="grid size-10 place-items-center transition-colors duration-200 hover:bg-black/10 aria-expanded:bg-black/10"
+        aria-label="<%= pt.components %>"
+        aria-haspopup="true"
+        aria-expanded="false"
+        data-launcher-button
+    >
+        <svg viewBox="0 0 18 18" class="size-[18px]" fill="currentColor" aria-hidden="true">
+            <% for (const y of [0, 7, 14]) { for (const x of [0, 7, 14]) { %><rect x="<%= x %>" y="<%= y %>" width="4" height="4" /><% } } %>
+        </svg>
+    </button>
+
+    <div class="fixed inset-x-0 top-16 bottom-0 z-40 hidden bg-black/20" data-launcher-scrim></div>
+
+    <div
+        class="absolute top-[calc(100%+0.75rem)] left-0 z-50 hidden w-[min(56rem,calc(100vw-1.5rem))] bg-white p-3 md:grid-cols-2 md:gap-3 data-[open=true]:block md:data-[open=true]:grid"
+        data-launcher-panel
+        data-open="false"
+    >
+        <div class="p-3">
+            <label class="relative block">
+                <span class="sr-only"><%= pt.search_components %></span>
+                <%- include('icon', { name: 'search', cls: 'pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-black/40' }) %>
+                <input
+                    type="search"
+                    placeholder="<%= pt.search_components %>"
+                    class="block h-11 w-full bg-gray-100 pr-3 pl-9 text-sm placeholder:text-black/40 focus:bg-gray-200 focus:outline-none"
+                    data-launcher-search
+                />
+            </label>
+
+            <ul class="mt-3 space-y-1">
+                <% for (const c of portal_components) { const active = c.key === current_component; %>
+                <li data-launcher-item="<%= pt.sections[c.key].toLowerCase() %>">
+                    <% if (c.path) { %>
+                    <a href="<%= url(portal_root + c.path) %>" class="flex items-center gap-3 p-2 transition-colors duration-200 hover:bg-yellow-50">
+                    <% } else { %>
+                    <div class="flex items-center gap-3 p-2 text-black/40">
+                    <% } %>
+                        <span class="grid size-10 shrink-0 place-items-center <%= active ? 'bg-yellow-300' : 'bg-gray-100' %>">
+                            <%- include('icon', { name: c.icon }) %>
+                        </span>
+                        <span class="<%= active ? 'font-semibold' : '' %>"><%= pt.sections[c.key] %></span>
+                        <% if (!c.path) { %><span class="ml-auto text-xs"><%= pt.coming_soon %></span><% } %>
+                    <% if (c.path) { %></a><% } else { %></div><% } %>
+                </li>
+                <% } %>
+            </ul>
+            <p class="hidden p-2 text-sm text-black/50" data-launcher-empty><%= pt.no_components %></p>
+        </div>
+
+        <div class="hidden flex-col bg-gray-100 p-6 md:flex">
+            <div class="flex items-center gap-1 text-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" class="-mb-1 size-5" aria-hidden="true">
+                    <path d="M539.3 64.1C549.2 63.3 558.9 67.1 565.9 74.1C572.9 81.1 576.7 90.8 575.9 100.7C571.9 150 558.5 226.9 529.6 300.4C527.8 304.9 524.1 308.3 519.4 309.7L438.5 334C434.6 335.2 432 338.7 432 342.8C432 347.9 436.1 352 441.2 352L479.8 352C491.8 352 499.5 364.8 493.3 375.1C489.3 381.8 485 388.3 480.6 394.7C478.6 397.6 475.6 399.7 472.2 400.8L374.5 430C370.6 431.2 368 434.7 368 438.8C368 443.9 372.1 448 377.2 448L393.2 448C407.8 448 414.2 465.4 402 473.4C334 518.4 264.3 516.7 219.6 504.7C206.9 501.3 195.6 494.8 185.2 486.8L112 560C103.2 568.8 88.8 568.8 80 560C71.2 551.2 71.2 536.8 80 528L160 448L160.5 448.5C161.2 447.2 162.1 446 163.2 444.9L320 288C328.8 279.2 328.8 264.8 320 256C311.2 247.2 296.8 247.2 288 256L153.7 390.2C144.8 399.1 129.7 394.6 128.7 382C124.4 328.8 138 258.9 201.3 195.6C292.4 104.5 455.5 70.9 539.2 64.1z" />
+                </svg>
+                <span class="font-semibold">arctic</span><span class="-ml-1">tern</span>
+            </div>
+
+            <h2 class="mt-6 text-2xl font-semibold"><%= pt.panel.title %></h2>
+            <p class="mt-3 leading-7 text-black/70"><%= pt.panel.body %></p>
+
+            <p class="mt-6 text-sm font-semibold"><%= pt.panel.links_title %></p>
+            <div class="mt-3 flex flex-wrap gap-2 text-sm">
+                <a href="<%= url('/') %>" hx-boost="false" class="bg-white px-3 py-1.5 transition-colors duration-200 hover:bg-yellow-300"><%= pt.panel.links.website %></a>
+                <a href="<%= url('/bilanir') %>" hx-boost="false" class="bg-white px-3 py-1.5 transition-colors duration-200 hover:bg-yellow-300"><%= pt.panel.links.status %></a>
+                <a href="https://emea.live.verifone.cloud" hx-boost="false" target="_blank" rel="noopener" class="flex items-center gap-1 bg-white px-3 py-1.5 transition-colors duration-200 hover:bg-yellow-300">
+                    <%= pt.panel.links.verifone %> <%- include('icon', { name: 'external', cls: 'size-3.5' }) %>
+                </a>
+            </div>
+
+            <a href="<%= url('/') %>" hx-boost="false" class="mt-8 flex w-fit items-center gap-2 bg-black px-4 py-3 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+                <%= pt.panel.cta %> <%- include('icon', { name: 'arrow-right', cls: 'size-4' }) %>
+            </a>
+        </div>
+    </div>
+</div>

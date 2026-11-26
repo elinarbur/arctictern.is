@@ -1,0 +1,16 @@
+<%# Status chip. include('status', { kind: 'link' | 'payment', value }) %>
+<%
+    const styles = {
+        open: "bg-yellow-300 text-black",
+        paid: "bg-green-100 text-green-900",
+        expired: "bg-gray-100 text-black/60",
+        AUTHORIZED: "bg-green-100 text-green-900",
+        CHALLENGE: "bg-yellow-300 text-black",
+        AUTHENTICATED: "bg-yellow-300 text-black",
+        AUTHENTICATION_FAILED: "bg-red-50 text-red-800",
+        DECLINED: "bg-red-50 text-red-800",
+        FAILED: "bg-red-50 text-red-800",
+    };
+    const label = kind === "link" ? t.portal.payments.link_status[value] : t.portal.payments.payment_status[value];
+%>
+<span class="inline-block px-2 py-0.5 text-xs font-medium whitespace-nowrap <%= styles[value] || 'bg-gray-100' %>"><%= label %></span>

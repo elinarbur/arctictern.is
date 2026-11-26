@@ -12,7 +12,8 @@
         "serve-nt": "set TS_NODE_BASEURL=./.build && node -r tsconfig-paths/register .build/src/server.js",
         "db:migrate": "prisma migrate dev",
         "db:deploy": "prisma migrate deploy",
-        "payment-link": "ts-node -r tsconfig-paths/register scripts/create-payment-link.ts"
+        "payment-link": "ts-node -r tsconfig-paths/register scripts/create-payment-link.ts",
+        "portal:cert": "ts-node -r tsconfig-paths/register scripts/portal-cert.ts"
     },
     "keywords": [],
     "author": "Kría Elínarbur <kria.elinarbur@arctictern.is>",
@@ -31,6 +32,8 @@
         "express": "^5.3.0",
         "express-rate-limit": "^8.7.4",
         "marked": "18.3.0",
+        "multer": "2.5.0",
+        "node-forge": "1.4.3",
         "pg": "8.23.1",
         "prisma": "7.10.1",
         "tsconfig-paths": "^4.2.0"
@@ -38,7 +41,9 @@
     "devDependencies": {
         "@tailwindcss/cli": "^4.3.5",
         "@types/express": "^5.0.6",
+        "@types/multer": "2.3.0",
         "@types/node": "^24.19.2",
+        "@types/node-forge": "1.3.14",
         "@types/pg": "^8.23.1",
         "concurrently": "^9.2.5",
         "copyfiles": "^2.4.1",

@@ -1,0 +1,86 @@
+<%# Payment attempts table; each row expands to processor details + attachments. include('payments-table', { rows, show_link }) %>
+<% const tp = t.portal.payments; const d = tp.details; %>
+<% if (!rows.length) { %>
+<p class="px-6 pt-2 pb-6 text-sm text-black/50"><%= tp.empty_payments %></p>
+<% } else { %>
+<div class="overflow-x-auto">
+    <table class="w-full text-left text-sm">
+        <thead class="text-xs text-black/50">
+            <tr>
+                <th class="w-12 pt-5 pb-2"><span class="sr-only"><%= d.show %></span></th>
+                <th class="px-3 pt-5 pb-2 font-medium"><%= tp.columns.date %></th>
+                <th class="px-3 pt-5 pb-2 font-medium"><%= tp.columns.payer %></th>
+                <% if (show_link) { %><th class="hidden px-3 pt-5 pb-2 font-medium md:table-cell"><%= tp.columns.link %></th><% } %>
+                <th class="hidden px-3 pt-5 pb-2 font-medium lg:table-cell"><%= tp.columns.card %></th>
+                <th class="px-3 pt-5 pb-2 font-medium"><%= tp.columns.status %></th>
+                <th class="px-6 pt-5 pb-2 text-right font-medium"><%= tp.columns.amount %></th>
+            </tr>
+        </thead>
+        <% for (const p of rows) { const name = [p.customer?.first_name, p.customer?.last_name].filter(Boolean).join(' '); const details_id = 'payment-' + p.id; %>
+        <tbody class="group/row" data-expandable>
+            <tr class="cursor-pointer transition-colors duration-200 group-hover/row:bg-yellow-50 group-data-[open=true]/row:bg-yellow-50" data-expand-toggle>
+                <td class="py-3 pl-4">
+                    <button
+                        type="button"
+                        class="grid size-7 place-items-center text-black/50 transition-transform duration-200 group-data-[open=true]/row:rotate-90"
+                        aria-expanded="false"
+                        aria-controls="<%= details_id %>"
+                        aria-label="<%= d.show %>"
+                    >
+                        <%- include('../partials/icon', { name: 'chevron-right', cls: 'size-4' }) %>
+                    </button>
+                </td>
+                <td class="px-3 py-3 whitespace-nowrap text-black/60 tabular-nums"><%= datetime(p.created_at) %></td>
+                <td class="px-3 py-3">
+                    <p class="font-medium"><%= name || p.email %></p>
+                    <% if (name) { %><p class="text-black/50"><%= p.email %></p><% } %>
+                </td>
+                <% if (show_link) { %>
+                <td class="hidden px-3 py-3 md:table-cell">
+                    <% if (p.payment_link_id) { %><a href="<%= url(component_base + '/hlekkir/' + p.payment_link_id) %>" class="at--custom-link"><%= p.link_title || p.merchant_reference %></a><% } %>
+                </td>
+                <% } %>
+                <td class="hidden px-3 py-3 text-black/60 lg:table-cell"><%= p.card_brand || '' %></td>
+                <td class="px-3 py-3">
+                    <%- include('../partials/status', { kind: 'payment', value: p.status }) %>
+                    <% if (p.error && p.status !== 'AUTHORIZED') { %><p class="mt-1 max-w-56 truncate text-xs text-black/50" title="<%= p.error %>"><%= p.error %></p><% } %>
+                </td>
+                <td class="px-6 py-3 text-right font-medium whitespace-nowrap tabular-nums"><%= money(p) %></td>
+            </tr>
+            <%# Same background and cell padding as the row above, so the details read as part of that row. %>
+            <tr id="<%= details_id %>" class="hidden bg-yellow-50 group-data-[open=true]/row:table-row">
+                <td></td>
+                <td colspan="<%= show_link ? 6 : 5 %>" class="px-3 pt-1 pb-4 pr-6">
+                    <div class="grid gap-x-6 gap-y-4 lg:grid-cols-[3fr_2fr]">
+                        <dl class="grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+                            <% for (const [key, value] of [['response_code', p.processor.response_code], ['authorization_code', p.processor.authorization_code], ['reference', p.processor.reference], ['transaction_id', p.processor.transaction_id]]) { %>
+                            <div class="min-w-0">
+                                <dt class="text-xs text-black/50"><%= d[key] %></dt>
+                                <dd class="mt-0.5 truncate font-mono text-[13px] <%= value ? '' : 'text-black/30' %>" title="<%= value || '' %>"><%= value || '–' %></dd>
+                            </div>
+                            <% } %>
+                        </dl>
+
+                        <div>
+                            <p class="text-xs text-black/50"><%= d.attachments %></p>
+                            <% if (!p.attachments.length) { %>
+                            <p class="mt-1 text-sm text-black/30"><%= d.no_attachments %></p>
+                            <% } else { %>
+                            <ul class="mt-1.5 space-y-1.5">
+                                <% for (const a of p.attachments) { %>
+                                <li>
+                                    <%- include('attachment', { a }) %>
+                                </li>
+                                <% } %>
+                            </ul>
+                            <% } %>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </tbody>
+        <% } %>
+    </table>
+    <div class="h-3"></div>
+</div>
+<% } %>

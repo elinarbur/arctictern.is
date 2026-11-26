@@ -1,0 +1,10 @@
+<% const tp = t.portal.payments; %>
+<%- include('../partials/top', { page_title: tp.nav.payments }) %>
+
+<h1 class="text-2xl font-semibold"><%= tp.nav.payments %></h1>
+
+<section class="mt-6 bg-white">
+    <%- include('payments-table', { rows: payments, show_link: true }) %>
+</section>
+
+<%- include('../partials/bottom') %>
