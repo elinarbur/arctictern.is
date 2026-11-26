@@ -2,6 +2,7 @@ import type { Dictionary } from "@/src/i18n/is";
 import { demo_mode } from "@/src/payments/store";
 import { format_amount, type Currency } from "@/src/payments/types";
 import { account_component } from "@/src/portal/account";
+import { deploy_env } from "@/src/portal/auth/deploy-env";
 import { portal_auth } from "@/src/portal/auth/mtls";
 import { payments_component } from "@/src/portal/payments";
 import express, { NextFunction, Request, Response } from "express";
@@ -61,9 +62,11 @@ const view_helpers = (req: Request, res: Response, next: NextFunction) => {
             ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: tz }).format(d)
             : "";
     // Payment pages are linked on the public site, in the default language (the payer can switch on the page).
-    // The portal itself runs on its own port, so the request's own origin isn't the right one outside development.
-    const public_url = process.env.PUBLIC_URL ?? (process.env.NODE_ENV === "production" ? "https://arctictern.is" : null);
-    res.locals.pay_url = (id: string) => `${public_url ?? `http://${req.hostname}:${process.env.PORT || 3000}`}/greida/${id}`;
+    // Production: PUBLIC_URL or arctictern.is (the portal may sit on its own host). Elsewhere: PUBLIC_URL or the
+    // address the portal was opened on (same app, so the payment page works there too).
+    const public_url =
+        process.env.PUBLIC_URL ?? (deploy_env() === "production" ? "https://arctictern.is" : `${req.protocol}://${req.get("host")}`);
+    res.locals.pay_url = (id: string) => `${public_url}/greida/${id}`;
     res.locals.version = process.env.SOURCE_COMMIT?.slice(0, 7) ?? "dev";
 
     next();

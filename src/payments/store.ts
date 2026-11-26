@@ -1,3 +1,4 @@
+import { deploy_env } from "@/src/portal/auth/deploy-env";
 import { db } from "@/src/db";
 import { Prisma } from "@/src/generated/prisma/client";
 import { CURRENCY_EXPONENT, type Currency } from "@/src/payments/types";
@@ -8,8 +9,9 @@ import { randomBytes, randomUUID } from "crypto";
  *
  * Outside production with no DATABASE_URL, everything runs against an in-memory set of sample data instead
  * (DEMO_MODE), so the portal and checkout can be worked on without Postgres. Changes there last until restart.
+ * "Outside production" follows DEPLOY_ENV (src/portal/auth/deploy-env.ts), so a staging container gets it too.
  */
-export const demo_mode = () => process.env.NODE_ENV !== "production" && !process.env.DATABASE_URL;
+export const demo_mode = () => deploy_env() !== "production" && !process.env.DATABASE_URL;
 
 export type LinkStatus = "open" | "paid" | "expired";
 

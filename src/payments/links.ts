@@ -1,3 +1,4 @@
+import { deploy_env } from "@/src/portal/auth/deploy-env";
 import type { PayableSource } from "@/src/payments/checkout";
 import { demo_mode, get_link, link_status, type LinkRecord } from "@/src/payments/store";
 import type { Payable } from "@/src/payments/types";
@@ -24,7 +25,7 @@ const to_payable = (link: LinkRecord): Payable => ({
  * links made in the staff portal's sample data open in the same preview mode.
  */
 const DEMO_ID = "demo";
-const demo_enabled = () => process.env.NODE_ENV !== "production";
+const demo_enabled = () => deploy_env() !== "production";
 const demo_payable = (state?: string): Payable | null =>
     state === "missing"
         ? null
