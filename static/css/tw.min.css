@@ -6,17 +6,11 @@
     --font-sans: "IBM Plex Sans", sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
       "Courier New", monospace;
-    --color-red-100: oklch(93.6% 0.032 17.717);
     --color-red-500: oklch(63.7% 0.237 25.331);
-    --color-red-800: oklch(44.4% 0.177 26.899);
-    --color-amber-100: oklch(96.2% 0.059 95.617);
     --color-amber-500: oklch(76.9% 0.188 70.08);
-    --color-amber-800: oklch(47.3% 0.137 46.201);
     --color-yellow-300: oklch(90.5% 0.182 98.111);
     --color-yellow-400: oklch(85.2% 0.199 91.936);
-    --color-green-100: oklch(96.2% 0.044 156.743);
     --color-green-500: oklch(72.3% 0.219 149.579);
-    --color-green-800: oklch(44.8% 0.119 151.328);
     --color-gray-50: oklch(98.5% 0.002 247.839);
     --color-gray-100: oklch(96.7% 0.003 264.542);
     --color-gray-200: oklch(92.8% 0.006 264.531);
@@ -33,6 +27,8 @@
     --text-lg--line-height: calc(1.75 / 1.125);
     --text-xl: 1.25rem;
     --text-xl--line-height: calc(1.75 / 1.25);
+    --text-2xl: 1.5rem;
+    --text-2xl--line-height: calc(2 / 1.5);
     --text-3xl: 1.875rem;
     --text-3xl--line-height: calc(2.25 / 1.875);
     --text-5xl: 3rem;
@@ -702,6 +698,93 @@
 }
 .at--custom-link:hover, .group:has(.at--custom-link):is(:hover) .at--custom-link {
   background-size: 100% 100%;
+}
+.at--prose {
+  font-size: var(--text-lg);
+  line-height: calc(var(--spacing) * 8);
+  & > :first-child {
+    margin-top: 0;
+  }
+  & p, & ul, & ol, & pre, & blockquote, & table, & img {
+    margin-top: calc(var(--spacing) * 4);
+  }
+  & h1, & h2, & h3, & h4 {
+    font-weight: var(--font-weight-semibold);
+    margin-top: calc(var(--spacing) * 8);
+  }
+  & h1 {
+    font-size: var(--text-3xl);
+    line-height: var(--text-3xl--line-height);
+  }
+  & h2 {
+    font-size: var(--text-2xl);
+    line-height: var(--text-2xl--line-height);
+  }
+  & h3 {
+    font-size: var(--text-xl);
+    line-height: var(--text-xl--line-height);
+  }
+  & ul, & ol {
+    padding-left: calc(var(--spacing) * 8);
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li + li {
+    margin-top: calc(var(--spacing) * 2);
+  }
+  & a {
+    background-image: linear-gradient( color-mix(in srgb, oklch(90.5% 0.182 98.111) 50%, transparent), color-mix(in srgb, oklch(90.5% 0.182 98.111) 50%, transparent) );
+    @supports (color: color-mix(in lab, red, red)) {
+      background-image: linear-gradient( color-mix(in oklab, var(--color-yellow-300) 50%, transparent), color-mix(in oklab, var(--color-yellow-300) 50%, transparent) );
+    }
+    background-size: 100% calc(var(--spacing) * 2.5);
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 300ms ease;
+  }
+  & a:hover {
+    background-size: 100% 100%;
+  }
+  & blockquote {
+    border-left: 4px solid var(--color-yellow-300);
+    background: var(--color-gray-50);
+    padding: calc(var(--spacing) * 3);
+  }
+  & code {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    background: var(--color-gray-100);
+    padding: 0.125em 0.375em;
+  }
+  & pre {
+    background: var(--color-gray-100);
+    padding: calc(var(--spacing) * 4);
+    overflow-x: auto;
+    line-height: calc(var(--spacing) * 6);
+    & code {
+      background: none;
+      padding: 0;
+    }
+  }
+  & hr {
+    margin-top: calc(var(--spacing) * 8);
+    border-color: var(--color-gray-200);
+  }
+  & table {
+    border-collapse: collapse;
+    & th, & td {
+      border: 1px solid var(--color-gray-200);
+      padding: calc(var(--spacing) * 1) calc(var(--spacing) * 3);
+      text-align: left;
+    }
+  }
+  & img {
+    max-width: 100%;
+  }
 }
 @property --tw-space-y-reverse {
   syntax: "*";

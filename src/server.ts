@@ -1,5 +1,6 @@
 import { with_locale } from "@/src/i18n";
 import { services_router } from "@/src/routers/services";
+import { user_sites_router } from "@/src/routers/user-sites";
 import { web_services_router } from "@/src/routers/web-services";
 import { randomUUID } from "crypto";
 import express, { Request, Response } from "express";
@@ -66,6 +67,7 @@ app.get("/health", (_req, res) => {
 const pages = express.Router();
 pages.use("/vefthjonustur", web_services_router);
 pages.use("/thjonusta", services_router);
+pages.use(user_sites_router); // /~<user>/... (not linked from nav)
 
 pages.get("/", (req: Request, res: Response) => {
     return res.render("content/home", {

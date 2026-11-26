@@ -1,0 +1,29 @@
+<%- include('../partials/doc-info') %>
+
+<!DOCTYPE html>
+<html lang="<%= lang %>" data-hx-boost="true">
+    <head>
+        <%- include('../partials/head', {
+            html_title,
+            html_description
+        }) %>
+    </head>
+    <body>
+        <main class="flex flex-col">
+            <%- include('../partials/alert', { alert }) %>
+            <!-- prettier-ignore -->
+            <%- include('../partials/header', {
+                title,
+                subtitle
+            }) %>
+
+            <section class="w-full max-w-7xl mx-auto px-8 py-16">
+                <article class="at--prose max-w-3xl"><%- content %></article>
+            </section>
+
+            <%- include('../partials/footer') %>
+        </main>
+
+        <%- include('../partials/scripts') %>
+    </body>
+</html>

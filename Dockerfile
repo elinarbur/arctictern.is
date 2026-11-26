@@ -29,6 +29,7 @@ COPY --from=build /app/.build /app/.build
 COPY --from=build /app/views /app/views
 COPY --from=build /app/static /app/static
 COPY --from=build /app/webroot /app/webroot
+COPY --from=build /app/users /app/users
 USER node
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 CMD node -e "fetch('http://127.1.1.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "-r", "tsconfig-paths/register", ".build/src/server.js"]

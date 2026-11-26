@@ -7,7 +7,7 @@
         "start": "nodemon --exec \"ts-node -r tsconfig-paths/register\" src/server.ts",
         "tw": "npx @tailwindcss/cli -i ./static/css/tw.css -o ./static/css/tw.min.css --watch",
         "dev": "concurrently \"npm:start\" \"npm:tw\"",
-        "build": "tsc && copyfiles \"views/**/*\" \"static/**/*\" \"webroot/**/*\" \".build\"",
+        "build": "tsc && copyfiles \"views/**/*\" \"static/**/*\" \"webroot/**/*\" \"users/**/*\" \".build\"",
         "serve": "TS_NODE_BASEURL=./.build node -r tsconfig-paths/register .build/src/server.js",
         "serve-nt": "set TS_NODE_BASEURL=./.build && node -r tsconfig-paths/register .build/src/server.js"
     },
@@ -19,6 +19,7 @@
         "ejs": "^3.1.10",
         "express": "^5.3.0",
         "express-rate-limit": "^8.7.4",
+        "marked": "18.3.0",
         "tsconfig-paths": "^4.2.0"
     },
     "devDependencies": {
