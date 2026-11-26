@@ -1,0 +1,93 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Currency {
+  ISK
+  EUR
+  USD
+  GBP
+  DKK
+  NOK
+  SEK
+}
+
+/// A "pay by link" request. The id is the public, unguessable part of the URL (/greida/<id>).
+model PaymentLink {
+  id          String    @id
+  title       String
+  description String?
+  /// Minor units of `currency` (ISK has none, so 12900 = 12.900 kr.)
+  amount      Int
+  currency    Currency  @default(ISK)
+  /// Shown to the payer and sent to Verifone as merchant_reference. Falls back to the link id.
+  reference   String?
+  /// Prefills the email field on the payment page.
+  email       String?
+  expires_at  DateTime?
+  paid_at     DateTime?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  payments Payment[]
+
+  @@map("payment_links")
+}
+
+enum PaymentStatus {
+  /// Lookup done, waiting for the cardholder to complete a 3DS challenge.
+  CHALLENGE
+  /// 3DS passed, authorisation in flight. A row stuck here means we crashed mid-authorisation: check Verifone Central.
+  AUTHENTICATED
+  AUTHORIZED
+  /// 3DS did not authenticate the cardholder; nothing was sent for authorisation.
+  AUTHENTICATION_FAILED
+  /// Verifone/issuer declined the authorisation.
+  DECLINED
+  /// Something broke (network, unexpected response). See `error`.
+  FAILED
+}
+
+/// One attempt at paying something. A payable can have many failed attempts and (normally) one AUTHORIZED.
+model Payment {
+  id                 String        @id @default(uuid())
+  /// What was being paid: "link" (payment_link_id is set) or, later, "invoice".
+  payable_kind       String
+  payable_id         String
+  payment_link_id    String?
+  payment_link       PaymentLink?  @relation(fields: [payment_link_id], references: [id])
+
+  status             PaymentStatus
+  amount             Int
+  currency           Currency
+  merchant_reference String
+  email              String
+  /// Payer name + billing address as entered (needed for 3DS and the authorisation). Never card data.
+  customer           Json
+
+  /// sha256 of the encrypted card blob, so the card used after a challenge must be the one that was authenticated.
+  card_fingerprint   String
+  card_brand         String?
+
+  threeds_authentication_id String?
+  threeds_transaction_id    String?
+  /// The fields we got from 3DS lookup / validate (eci, cavv, pares_status, ...). No card data.
+  threeds_result     Json?
+
+  verifone_transaction_id String?
+  /// Verifone's transaction response, minus anything card-ish.
+  verifone_response  Json?
+  error              String?
+
+  created_at         DateTime      @default(now())
+  updated_at         DateTime      @updatedAt
+
+  @@index([payable_kind, payable_id])
+  @@map("payments")
+}

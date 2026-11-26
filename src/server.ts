@@ -1,4 +1,7 @@
+import "@/src/env";
 import { with_locale } from "@/src/i18n";
+import { checkout_router } from "@/src/payments/checkout";
+import { payment_links } from "@/src/payments/links";
 import { services_router } from "@/src/routers/services";
 import { user_sites_router } from "@/src/routers/user-sites";
 import { web_services_router } from "@/src/routers/web-services";
@@ -68,6 +71,7 @@ const pages = express.Router();
 pages.use("/vefthjonustur", web_services_router);
 pages.use("/thjonusta", services_router);
 pages.use(user_sites_router); // /~<user>/... (not linked from nav)
+pages.use("/greida/:id", checkout_router(payment_links)); // pay by link (not linked from nav)
 
 pages.get("/", (req: Request, res: Response) => {
     return res.render("content/home", {

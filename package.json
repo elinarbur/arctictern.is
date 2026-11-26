@@ -4,28 +4,42 @@
     "description": "https://arctictern.is/ webbplats",
     "main": "index.js",
     "scripts": {
-        "start": "nodemon --exec \"ts-node -r tsconfig-paths/register\" src/server.ts",
+        "start": "prisma generate && nodemon --exec \"ts-node -r tsconfig-paths/register\" src/server.ts",
         "tw": "npx @tailwindcss/cli -i ./static/css/tw.css -o ./static/css/tw.min.css --watch",
         "dev": "concurrently \"npm:start\" \"npm:tw\"",
-        "build": "tsc && copyfiles \"views/**/*\" \"static/**/*\" \"webroot/**/*\" \"users/**/*\" \".build\"",
+        "build": "prisma generate && tsc && copyfiles \"views/**/*\" \"static/**/*\" \"webroot/**/*\" \"users/**/*\" \".build\"",
         "serve": "TS_NODE_BASEURL=./.build node -r tsconfig-paths/register .build/src/server.js",
-        "serve-nt": "set TS_NODE_BASEURL=./.build && node -r tsconfig-paths/register .build/src/server.js"
+        "serve-nt": "set TS_NODE_BASEURL=./.build && node -r tsconfig-paths/register .build/src/server.js",
+        "db:migrate": "prisma migrate dev",
+        "db:deploy": "prisma migrate deploy",
+        "payment-link": "ts-node -r tsconfig-paths/register scripts/create-payment-link.ts"
     },
     "keywords": [],
     "author": "Kría Elínarbur <kria.elinarbur@arctictern.is>",
     "license": "UNLICENSED",
     "packageManager": "pnpm@10.10.0",
+    "pnpm": {
+        "onlyBuiltDependencies": [
+            "@prisma/engines",
+            "prisma"
+        ]
+    },
     "dependencies": {
+        "@prisma/adapter-pg": "7.10.1",
+        "@prisma/client": "7.10.1",
         "ejs": "^3.1.10",
         "express": "^5.3.0",
         "express-rate-limit": "^8.7.4",
         "marked": "18.3.0",
+        "pg": "8.23.1",
+        "prisma": "7.10.1",
         "tsconfig-paths": "^4.2.0"
     },
     "devDependencies": {
         "@tailwindcss/cli": "^4.3.5",
         "@types/express": "^5.0.6",
         "@types/node": "^24.19.2",
+        "@types/pg": "^8.23.1",
         "concurrently": "^9.2.5",
         "copyfiles": "^2.4.1",
         "nodemon": "^3.1.14",

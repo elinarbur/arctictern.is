@@ -30,6 +30,11 @@ COPY --from=build /app/views /app/views
 COPY --from=build /app/static /app/static
 COPY --from=build /app/webroot /app/webroot
 COPY --from=build /app/users /app/users
+# Schema + migrations, applied on start (see CMD)
+COPY --from=build /app/prisma.config.ts /app/
+COPY --from=build /app/prisma /app/prisma
 USER node
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 CMD node -e "fetch('http://127.1.1.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "-r", "tsconfig-paths/register", ".build/src/server.js"]
+# Apply pending database migrations before starting, when a database is configured. A failed migration stops the
+# container rather than running new code against an old schema.
+CMD ["sh", "-c", "if [ -n \"$DATABASE_URL\" ]; then node node_modules/prisma/build/index.js migrate deploy || exit 1; fi; exec node -r tsconfig-paths/register .build/src/server.js"]
