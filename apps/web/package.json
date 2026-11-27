@@ -24,7 +24,8 @@
         "portal:cert": "ts-node -r tsconfig-paths/register scripts/portal-cert.ts",
         "oui:update": "node scripts/update-oui.mjs",
         "vendor-icons:update": "node scripts/update-vendor-icons.mjs",
-        "api:request": "ts-node -r tsconfig-paths/register scripts/api-request.ts"
+        "api:request": "ts-node -r tsconfig-paths/register scripts/api-request.ts",
+        "api:renew": "ts-node -r tsconfig-paths/register scripts/api-renew.ts"
     },
     "author": "Kría Elínarbur <kria.elinarbur@arctictern.is>",
     "license": "UNLICENSED",

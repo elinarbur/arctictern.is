@@ -2,7 +2,6 @@ import express, { NextFunction, Request, Response } from "express";
 import { readFile, stat } from "fs/promises";
 import { marked } from "marked";
 import path from "path";
-import { EXAMPLE_ALERT } from "../server";
 
 /**
  * "User sites": anything under /~<user>/ is rendered from markdown in users/<user>/.
@@ -132,7 +131,6 @@ router.use(async (req: Request, res: Response, next: NextFunction) => {
     const { meta, body } = parse_front_matter(await readFile((as_file ?? as_index)!, "utf8"));
 
     return res.render("user-site/page", {
-        alert: EXAMPLE_ALERT,
         user,
         title: meta.title ?? `~${user}`,
         subtitle: meta.subtitle,

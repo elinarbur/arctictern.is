@@ -1,6 +1,6 @@
 <% const a = t.portal.api_keys; const f = a.fields; const ta = a.authorities; %>
 <%- include('../partials/top', { page_title: a.title }) %>
-<% const chip = { active: 'bg-green-100 text-green-900', revoked: 'bg-red-50 text-red-800', expired: 'bg-gray-100 text-black/50', inactive: 'bg-gray-100 text-black/50', pending: 'bg-yellow-100 text-black/80' }; %>
+<% const chip = { active: 'bg-green-100 text-green-900', renewed: 'bg-yellow-100 text-black/80', revoked: 'bg-red-50 text-red-800', expired: 'bg-gray-100 text-black/50', inactive: 'bg-gray-100 text-black/50', pending: 'bg-yellow-100 text-black/80' }; %>
 <% const cn = (dn) => (/CN=((?:\\.|[^,])+)/.exec(dn || '')?.[1] ?? dn ?? '').replace(/\\(.)/g, '$1'); %>
 
 <div class="flex flex-wrap items-start justify-between gap-4">
@@ -44,7 +44,7 @@
                 <tr class="relative transition-colors duration-200 hover:bg-yellow-50 <%= c.status === 'active' ? '' : 'text-black/50' %>">
                     <td class="px-6 py-3">
                         <a href="<%= url(api_base + '/' + c.id) %>" class="font-medium after:absolute after:inset-0"><%= c.name %></a>
-                        <p class="text-xs text-black/50"><%= a.kinds[c.kind] %><% if (c.kind === 'CLIENT_CERTIFICATE') { %> · <%= [c.allow_mtls ? f.mtls : null, c.allow_signed ? f.signed : null].filter(Boolean).join(', ') %><% } %></p>
+                        <p class="text-xs text-black/50"><%= a.kinds[c.kind] %><% if (c.kind === 'CLIENT_CERTIFICATE') { %> · <%= [c.allow_mtls ? f.mtls : null, c.allow_signed ? f.signed : null, c.allow_renew ? a.renewal.short : null].filter(Boolean).join(', ') %><% } %></p>
                         <p class="max-w-xs truncate font-mono text-[11px] text-black/40"><%= c.holder_dn %></p>
                     </td>
                     <td class="hidden px-3 py-3 md:table-cell">

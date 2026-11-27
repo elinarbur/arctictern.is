@@ -1,6 +1,10 @@
 <%- include('../partials/doc-info') %>
-<% const s = t.status_page %>
-<% const state_dot = { operational: 'bg-green-500', degraded: 'bg-amber-500', outage: 'bg-red-500' } %>
+<%
+    const s = t.status_page;
+    const dot = { OPERATIONAL: 'bg-green-500', MAINTENANCE: 'bg-gray-400', DEGRADED: 'bg-amber-500', OUTAGE: 'bg-red-500' };
+    const accent = { MAINTENANCE: 'border-gray-400', DEGRADED: 'border-yellow-400', OUTAGE: 'border-red-500' };
+    const badge = status ? { text: s.overall[status.level], dot: dot[status.level] } : null;
+%>
 
 <!DOCTYPE html>
 <html lang="<%= lang %>" data-hx-boost="true">
@@ -15,51 +19,132 @@
             <!-- prettier-ignore -->
             <%- include('../partials/header', {
                 title: s.title,
-                subtitle: s.subtitle
+                subtitle: s.subtitle,
+                badge
             }) %>
 
             <section class="w-full max-w-7xl mx-auto px-8 py-16 space-y-12">
+                <% if (!status) { %>
+                <%- include('../partials/notice', { text: s.unavailable }) %>
+                <% } else { %>
+
+                <%# One incident or maintenance: title, level, systems, time, and its timeline (newest first). %>
+                <% const card = (i, open = true) => { %>
+                <article id="<%= i.id %>" class="scroll-mt-8 border-l-4 <%= accent[i.impact] %> bg-gray-50 p-6">
+                    <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                        <h3 class="text-lg font-semibold"><%= title(i) %></h3>
+                        <span class="flex shrink-0 items-center gap-2 text-sm font-medium">
+                            <span class="size-3 <%= dot[i.impact] %>"></span><%= s.levels[i.impact] %>
+                        </span>
+                    </div>
+                    <p class="mt-1 text-sm text-black/60">
+                        <% if (i.system_ids.length) { %><%= s.affects %> <%= i.system_ids.map(system_name).filter(Boolean).join(', ') %> · <% } %>
+                        <% if (i.kind === 'MAINTENANCE') { %><%= s.window %> <%= fmt.range(i.starts_at, i.ends_at) %><% } else { %><%= s.started %> <%= fmt.when(i.starts_at) %><% } %>
+                        <% if (i.resolved_at && i.kind === 'INCIDENT') { %> · <%= s.lasted %> <%= fmt.duration(i.starts_at, i.resolved_at) %><% } %>
+                    </p>
+                    <% if (open) { %>
+                    <ol class="mt-5 space-y-4">
+                        <% for (const u of i.updates) { %>
+                        <li class="grid gap-x-6 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                            <div>
+                                <p class="text-sm font-semibold"><%= s.states[u.state] %></p>
+                                <p class="text-xs text-black/50"><%= fmt.when(u.created_at) %></p>
+                            </div>
+                            <p class="whitespace-pre-line text-black/80"><%= body(u) %></p>
+                        </li>
+                        <% } %>
+                    </ol>
+                    <% } %>
+                </article>
+                <% } %>
+
                 <div>
                     <h2 class="text-xl font-semibold"><%= s.incidents_title %></h2>
-
                     <div class="mt-4 space-y-4">
-                        <% if (incidents.length === 0) { %>
+                        <% if (!status.active.length) { %>
                         <div class="bg-gray-50 p-4 flex items-center gap-3">
                             <span class="size-3 bg-green-500 shrink-0"></span>
                             <p class="text-lg"><%= s.no_incidents %></p>
                         </div>
                         <% } %>
-
-                        <% for (const incident of incidents) { %>
-                        <div id="<%= incident.id %>" class="border-l-4 border-yellow-400 bg-gray-50 p-4">
-                            <p class="text-lg font-medium">
-                                <%= typeof incident.message === "object" ? incident.message[lang] : incident.message %>
-                            </p>
-                        </div>
-                        <% } %>
+                        <% for (const i of status.active) { card(i); } %>
                     </div>
                 </div>
 
+                <% if (status.upcoming.length) { %>
+                <div>
+                    <h2 class="text-xl font-semibold"><%= s.upcoming_title %></h2>
+                    <div class="mt-4 space-y-4">
+                        <% for (const i of status.upcoming) { card(i); } %>
+                    </div>
+                </div>
+                <% } %>
+
                 <div>
                     <h2 class="text-xl font-semibold"><%= s.systems_title %></h2>
-
-                    <ul class="mt-4 divide-y divide-gray-200 bg-gray-50">
-                        <% for (const system of systems) { %>
-                        <li class="flex items-center justify-between gap-4 p-4">
-                            <span class="text-lg"><%= s.systems[system.key] %></span>
-
-                            <span class="flex items-center gap-2 font-medium">
-                                <span class="size-3 <%= state_dot[system.state] %>"></span>
-                                <%= s.states[system.state] %>
+                    <ul class="mt-4 space-y-1">
+                        <% for (const system of status.systems.filter((x) => x.visible)) { %>
+                        <li class="flex items-center justify-between gap-4 bg-gray-50 p-4">
+                            <span class="min-w-0">
+                                <span class="block text-lg"><%= lang === 'en' ? system.name_en : system.name_is %></span>
+                                <% const d = lang === 'en' && system.description_en ? system.description_en : system.description_is; if (d) { %><span class="block text-sm text-black/50"><%= d %></span><% } %>
+                            </span>
+                            <span class="flex shrink-0 items-center gap-2 font-medium">
+                                <span class="size-3 <%= dot[system.level] %>"></span>
+                                <%= s.levels[system.level] %>
                             </span>
                         </li>
                         <% } %>
                     </ul>
+                    <p class="text-sm text-black/50 mt-4"><%= s.last_updated %>: <%= fmt.long(status.updated_at) %></p>
+                </div>
 
-                    <p class="text-sm text-black/50 mt-4">
-                        <%= s.last_updated %>:
-                        <%= updated_at.toLocaleString(lang === 'is' ? 'is-IS' : 'en-GB', { timeZone: 'Atlantic/Reykjavik', dateStyle: 'long', timeStyle: 'short' }) %>
-                    </p>
+                <div>
+                    <h2 class="text-xl font-semibold"><%= s.history_title %></h2>
+                    <% if (!status.history.length) { %>
+                    <p class="mt-4 text-black/50"><%= s.history_empty.replace('{days}', history_days) %></p>
+                    <% } else { %>
+                    <div class="mt-4 space-y-1">
+                        <% for (const i of status.history) { %>
+                        <details id="<%= i.id %>" class="group scroll-mt-8 bg-gray-50">
+                            <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-1 p-4 transition-colors duration-200 hover:bg-gray-100">
+                                <span class="flex min-w-0 items-center gap-3">
+                                    <span class="size-3 shrink-0 <%= dot[i.impact] %>"></span>
+                                    <span class="font-medium"><%= title(i) %></span>
+                                </span>
+                                <span class="text-sm text-black/50">
+                                    <%= i.kind === 'MAINTENANCE' ? fmt.range(i.starts_at, i.resolved_at && i.resolved_at > i.starts_at ? i.resolved_at : i.ends_at) : fmt.when(i.starts_at) %><% if (i.resolved_at && i.kind === 'INCIDENT') { %> · <%= fmt.duration(i.starts_at, i.resolved_at) %><% } %>
+                                </span>
+                            </summary>
+                            <div class="px-4 pb-4">
+                                <ol class="space-y-4 border-l-4 <%= accent[i.impact] %> pl-5 pt-1">
+                                    <% for (const u of i.updates) { %>
+                                    <li class="grid gap-x-6 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                                        <div>
+                                            <p class="text-sm font-semibold"><%= s.states[u.state] %></p>
+                                            <p class="text-xs text-black/50"><%= fmt.when(u.created_at) %></p>
+                                        </div>
+                                        <p class="whitespace-pre-line text-black/80"><%= body(u) %></p>
+                                    </li>
+                                    <% } %>
+                                </ol>
+                            </div>
+                        </details>
+                        <% } %>
+                    </div>
+                    <% } %>
+                </div>
+                <% } %>
+            </section>
+
+            <section class="bg-gray-100">
+                <div class="max-w-7xl mx-auto px-8 py-16">
+                    <h2 class="text-3xl font-semibold"><%= s.report_title %></h2>
+                    <p class="text-xl font-medium text-black/80 mt-4 max-w-3xl"><%= s.report_body %></p>
+                    <div class="mt-8 flex flex-wrap gap-3">
+                        <a href="tel:+3545715560" class="bg-black text-gray-100 px-4 py-3 inline-block font-medium hover:bg-black/80 transition duration-300">571 5560</a>
+                        <a href="mailto:arctictern@arctictern.is" class="bg-white px-4 py-3 inline-block font-medium hover:bg-gray-50 transition duration-300">arctictern@arctictern.is</a>
+                    </div>
                 </div>
             </section>
 

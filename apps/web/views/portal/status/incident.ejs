@@ -1,0 +1,137 @@
+<% const st = t.portal.status; const f = st.fields; const i = incident; %>
+<%- include('../partials/top', { page_title: i.title_is }) %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const area = "block w-full bg-gray-100 p-3 text-sm leading-6 transition-colors duration-200 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const v = (k) => typeof values[k] === 'string' ? values[k] : '';
+    const dot = { OPERATIONAL: 'bg-green-500', MAINTENANCE: 'bg-gray-400', DEGRADED: 'bg-amber-500', OUTAGE: 'bg-red-500' };
+    const chip = { RESOLVED: 'bg-gray-100 text-black/60', COMPLETED: 'bg-gray-100 text-black/60', SCHEDULED: 'bg-gray-100 text-black/80', IN_PROGRESS: 'bg-yellow-100 text-black/80', INVESTIGATING: 'bg-red-50 text-red-800', IDENTIFIED: 'bg-yellow-100 text-black/80', MONITORING: 'bg-green-100 text-green-900' };
+    const names = i.system_ids.map((id) => systems.find((s) => s.id === id)?.name_is).filter(Boolean);
+    const closed = i.state === 'RESOLVED' || i.state === 'COMPLETED';
+    const shown = active ? st.incident.active_now : upcoming ? st.incident.not_yet : closed ? st.incident.closed : null;
+    const selected = new Set(i.system_ids);
+    const btn = "h-10 bg-gray-100 px-4 text-sm font-medium transition-colors duration-200 hover:bg-gray-200";
+%>
+
+<a href="<%= url(status_base) %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= st.title %>
+</a>
+
+<div class="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+    <div class="space-y-4">
+        <section class="bg-white p-6 sm:p-8">
+            <div class="flex flex-wrap items-center gap-3">
+                <span class="size-3.5 shrink-0 <%= dot[i.impact] %>"></span>
+                <h1 class="text-2xl font-semibold break-words"><%= i.title_is %></h1>
+                <span class="px-2 py-0.5 text-xs font-medium <%= chip[i.state] %>"><%= st.states[i.state] %></span>
+            </div>
+            <% if (i.title_en) { %><p class="mt-1 text-sm text-black/50"><%= i.title_en %></p><% } %>
+            <p class="mt-2 text-sm text-black/60"><%= st.impacts[i.impact] %><% if (shown) { %> · <%= shown %><% } %></p>
+
+            <dl class="mt-6 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+                <div class="min-w-0 sm:col-span-2"><dt class="text-xs text-black/50"><%= f.systems %></dt><dd class="mt-1 flex flex-wrap gap-1"><% for (const n of names) { %><span class="bg-gray-100 px-1.5 py-0.5 text-xs"><%= n %></span><% } %><%= names.length ? '' : '–' %></dd></div>
+                <% if (i.kind === 'MAINTENANCE') { %>
+                <div><dt class="text-xs text-black/50"><%= f.window_start %></dt><dd class="mt-0.5"><%= datetime(i.starts_at) %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.window_end %></dt><dd class="mt-0.5"><%= datetime(i.ends_at) %></dd></div>
+                <% } else { %>
+                <div><dt class="text-xs text-black/50"><%= f.starts_at %></dt><dd class="mt-0.5"><%= datetime(i.starts_at) %></dd></div>
+                <% } %>
+                <% if (i.resolved_at) { %><div><dt class="text-xs text-black/50"><%= st.incident.resolved_at %></dt><dd class="mt-0.5"><%= datetime(i.resolved_at) %></dd></div><% } %>
+                <% if (i.external_key) { %><div class="min-w-0"><dt class="text-xs text-black/50"><%= f.external_key %></dt><dd class="mt-0.5 font-mono text-xs break-all"><%= i.external_key %></dd></div><% } %>
+            </dl>
+        </section>
+
+        <section class="bg-white p-6 sm:p-8">
+            <h2 class="text-lg font-semibold"><%= st.incident.timeline %></h2>
+            <ol class="mt-4 space-y-5">
+                <% for (const u of i.updates) { %>
+                <li class="grid gap-x-6 gap-y-1 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                    <div>
+                        <span class="inline-block px-2 py-0.5 text-xs font-medium <%= chip[u.state] %>"><%= st.states[u.state] %></span>
+                        <p class="mt-1 text-xs text-black/50"><%= datetime(u.created_at) %><% if (u.created_by) { %><br /><%= f.created_by %> <%= u.created_by %><% } %></p>
+                    </div>
+                    <div class="min-w-0 text-sm">
+                        <p class="whitespace-pre-line"><%= u.body_is %></p>
+                        <% if (u.body_en) { %><p class="mt-2 whitespace-pre-line text-black/50"><%= u.body_en %></p><% } %>
+                    </div>
+                </li>
+                <% } %>
+            </ol>
+        </section>
+    </div>
+
+    <div class="space-y-4">
+        <form method="post" action="<%= url(status_base + '/' + i.id + '/uppfaersla') %>" class="bg-white p-6" novalidate>
+            <h2 class="text-lg font-semibold"><%= st.incident.add_update %></h2>
+            <div class="mt-4 space-y-4">
+                <div>
+                    <label for="state" class="<%= label %>"><%= f.state %></label>
+                    <select id="state" name="state" class="<%= input %>">
+                        <% for (const s of states) { %><option value="<%= s %>" <%= values.state === s ? 'selected' : '' %>><%= st.states[s] %></option><% } %>
+                    </select>
+                </div>
+                <div>
+                    <label for="body_is" class="<%= label %>"><%= f.body_is %></label>
+                    <textarea id="body_is" name="body_is" rows="4" class="<%= area %>" aria-invalid="<%= !!errors.body_is %>"><%= v('body_is') %></textarea>
+                    <% if (errors.body_is) { %><p class="mt-1 text-xs text-red-600"><%= errors.body_is %></p><% } %>
+                </div>
+                <div>
+                    <label for="body_en" class="<%= label %>"><%= f.body_en %></label>
+                    <textarea id="body_en" name="body_en" rows="3" class="<%= area %>"><%= v('body_en') %></textarea>
+                    <p class="mt-1 text-xs text-black/50"><%= st.hints.english %></p>
+                </div>
+                <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= st.incident.post %></button>
+            </div>
+        </form>
+
+        <details class="bg-white" <%= Object.keys(edit_errors).length ? 'open' : '' %>>
+            <summary class="flex cursor-pointer list-none items-center justify-between p-6 text-lg font-semibold"><%= st.incident.edit %> <%- include('../partials/icon', { name: 'arrow-right', cls: 'size-4 text-black/40' }) %></summary>
+            <form method="post" action="<%= url(status_base + '/' + i.id + '/breyta') %>" class="space-y-4 px-6 pb-6" novalidate>
+                <div>
+                    <label for="e_title_is" class="<%= label %>"><%= f.title_is %></label>
+                    <input id="e_title_is" name="title_is" value="<%= i.title_is %>" class="<%= input %>" aria-invalid="<%= !!edit_errors.title_is %>" />
+                    <% if (edit_errors.title_is) { %><p class="mt-1 text-xs text-red-600"><%= edit_errors.title_is %></p><% } %>
+                </div>
+                <div>
+                    <label for="e_title_en" class="<%= label %>"><%= f.title_en %></label>
+                    <input id="e_title_en" name="title_en" value="<%= i.title_en || '' %>" class="<%= input %>" />
+                </div>
+                <% if (i.kind === 'INCIDENT') { %>
+                <fieldset>
+                    <legend class="<%= label %>"><%= f.impact %></legend>
+                    <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                        <% for (const k of ['DEGRADED', 'OUTAGE']) { %><label class="flex items-center gap-2"><input type="radio" name="impact" value="<%= k %>" class="size-4 accent-black" <%= i.impact === k ? 'checked' : '' %> /> <%= st.impacts[k] %></label><% } %>
+                    </div>
+                </fieldset>
+                <% } %>
+                <fieldset>
+                    <legend class="<%= label %>"><%= f.systems %></legend>
+                    <div class="grid gap-y-2 text-sm">
+                        <% for (const s of systems) { %><label class="flex items-center gap-2"><input type="checkbox" name="systems" value="<%= s.id %>" class="size-4 accent-black" <%= selected.has(s.id) ? 'checked' : '' %> /> <%= s.name_is %></label><% } %>
+                    </div>
+                </fieldset>
+                <div>
+                    <label for="e_starts_at" class="<%= label %>"><%= i.kind === 'MAINTENANCE' ? f.window_start : f.starts_at %></label>
+                    <input id="e_starts_at" name="starts_at" type="datetime-local" value="<%= time_value(i.starts_at) %>" class="<%= input %>" aria-invalid="<%= !!edit_errors.starts_at %>" />
+                    <% if (edit_errors.starts_at) { %><p class="mt-1 text-xs text-red-600"><%= edit_errors.starts_at %></p><% } %>
+                </div>
+                <% if (i.kind === 'MAINTENANCE') { %>
+                <div>
+                    <label for="e_ends_at" class="<%= label %>"><%= f.window_end %></label>
+                    <input id="e_ends_at" name="ends_at" type="datetime-local" value="<%= time_value(i.ends_at) %>" class="<%= input %>" aria-invalid="<%= !!edit_errors.ends_at %>" />
+                    <% if (edit_errors.ends_at) { %><p class="mt-1 text-xs text-red-600"><%= edit_errors.ends_at %></p><% } %>
+                </div>
+                <% } %>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="submit" class="<%= btn %>"><%= st.incident.save %></button>
+                </div>
+            </form>
+            <form method="post" action="<%= url(status_base + '/' + i.id + '/eyda') %>" hx-confirm="<%= st.incident.confirm_delete %>" class="px-6 pb-6">
+                <button type="submit" class="<%= btn %> hover:bg-red-50 hover:text-red-800"><%= st.incident.delete %></button>
+            </form>
+        </details>
+    </div>
+</div>
+
+<%- include('../partials/bottom') %>

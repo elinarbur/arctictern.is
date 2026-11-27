@@ -12,6 +12,13 @@
                 <p class="text-xl font-medium text-black/80 mt-8 leading-9"><%= subtitle %></p>
                 <% } %>
 
+                <% if (typeof badge === "object" && badge) { %>
+                <p class="mt-8 inline-flex items-center gap-3 bg-black px-4 py-3 font-medium text-gray-100">
+                    <span class="size-3 shrink-0 <%= badge.dot %>"></span>
+                    <%= badge.text %>
+                </p>
+                <% } %>
+
                 <% if (typeof button === "object") { %>
                 <a
                     href="<%= url(`/${button.href}`) %>"

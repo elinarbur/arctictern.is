@@ -15,7 +15,8 @@
         "payment-link": "pnpm --filter @arctictern/web payment-link",
         "portal:cert": "pnpm --filter @arctictern/web portal:cert",
         "format": "prettier --write .",
-        "api:request": "pnpm --filter @arctictern/web api:request"
+        "api:request": "pnpm --filter @arctictern/web api:request",
+        "api:renew": "pnpm --filter @arctictern/web api:renew"
     },
     "author": "Kría Elínarbur <kria.elinarbur@arctictern.is>",
     "license": "UNLICENSED",

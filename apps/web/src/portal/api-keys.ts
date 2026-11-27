@@ -7,15 +7,20 @@ import {
     credential_token,
     issue_attribute_certificate,
     issue_client_certificate,
+    RENEWAL_OVERLAP_MS,
+    renewal_opens,
 } from "@/src/api/issue";
 import {
     can_issue,
     get_authority,
     get_credential,
+    is_revoked,
     list_authorities,
     list_credentials,
+    renewal_of,
     revoke_credential,
     set_default_authority,
+    set_renewal,
     update_authority,
     type AuthorityRow,
     type CredentialRow,
@@ -48,7 +53,9 @@ router.use((req, res, next) => {
     next();
 });
 
-export const credential_status = (c: CredentialRow, now = new Date()) => (c.revoked_at ? "revoked" : now > c.not_after ? "expired" : "active");
+/** active, renewed (replaced, still working for the overlap), revoked or expired. */
+export const credential_status = (c: CredentialRow, now = new Date()) =>
+    is_revoked(c, now) ? "revoked" : now > c.not_after ? "expired" : c.revoked_at ? "renewed" : "active";
 
 export const authority_status = (a: AuthorityRow, now = new Date()) =>
     !a.certificate ? "pending" : a.not_after && a.not_after <= now ? "expired" : a.active ? "active" : "inactive";
@@ -90,11 +97,11 @@ router.get(
         const [credentials, authorities] = await Promise.all([list_credentials(), list_authorities()]);
         const show_revoked = query(req, "afturkalladir") === "1";
         const count = new Map<string, number>();
-        for (const c of credentials) if (!c.revoked_at) count.set(c.authority_id, (count.get(c.authority_id) ?? 0) + 1);
+        for (const c of credentials) if (!is_revoked(c)) count.set(c.authority_id, (count.get(c.authority_id) ?? 0) + 1);
         res.render("portal/api/index", {
-            credentials: credentials.filter((c) => show_revoked || !c.revoked_at).map((c) => ({ ...c, status: credential_status(c) })),
+            credentials: credentials.filter((c) => show_revoked || !is_revoked(c)).map((c) => ({ ...c, status: credential_status(c) })),
             show_revoked,
-            revoked_count: credentials.filter((c) => c.revoked_at).length,
+            revoked_count: credentials.filter((c) => is_revoked(c)).length,
             authorities: authorities.map((a) => ({ ...a, status: authority_status(a), keys: count.get(a.id) ?? 0 })),
             authority_names: Object.fromEntries(authorities.map((a) => [a.id, a.name])),
             secrets_ok: secrets_available(),
@@ -167,7 +174,7 @@ const ca_downloads = (a: AuthorityRow, base: string) => [`${base}/${a.id}/ca.pem
 
 const render_ca = async (req: Request, res: Response, a: AuthorityRow, attach: { error?: string; value?: string } = {}) => {
     const items: ViewerItem[] = a.certificate ? x509_path([...pemBlocks(a.certificate), ...ders(a.chain)], ca_downloads(a, ca_base(res))) : [];
-    const keys = (await list_credentials()).filter((c) => c.authority_id === a.id && !c.revoked_at).length;
+    const keys = (await list_credentials()).filter((c) => c.authority_id === a.id && !is_revoked(c)).length;
     res.status(attach.error ? 400 : 200).render("portal/api/ca", {
         authority: { ...a, status: authority_status(a), can_issue: can_issue(a) },
         keys,
@@ -245,6 +252,8 @@ const DEFAULTS = (): Values => ({
     days: "365",
     allow_mtls: true,
     allow_signed: true,
+    allow_renew: false,
+    renew_days: "14",
     dn_o: ORG,
     dn_c: "IS",
 });
@@ -280,14 +289,21 @@ router.post(
             groups: text(req, "groups", 2000),
             audience: text(req, "audience", 1000),
             days: text(req, "days", 5),
-            key_source: text(req, "key_source", 10) === "csr" ? "csr" : "generate",
+            key_source: (["csr", "browser"] as const).find((k) => k === text(req, "key_source", 10)) ?? "generate",
             key_type: text(req, "key_type", 20),
             csr: text(req, "csr", 20_000),
             allow_mtls: checked(req, "allow_mtls"),
             allow_signed: checked(req, "allow_signed"),
+            allow_renew: checked(req, "allow_renew"),
+            renew_days: text(req, "renew_days", 4),
         };
+        // Made in the browser (static/js/csr.js): the key stays there, only its CSR comes here.
+        const browser_csr = text(req, "browser_csr", 20_000);
+        const ref = text(req, "browser_key_ref", 40);
+        const browser_key_ref = /^[0-9a-f]{24}$/.test(ref) ? ref : null;
         const errors: Errors = {};
         const client = values.kind === "CLIENT_CERTIFICATE";
+        const from_browser = client && values.key_source === "browser";
         const from_csr = client && values.key_source === "csr";
 
         if (!values.name) errors.name = e.required;
@@ -300,6 +316,9 @@ router.post(
         const days = Number(values.days);
         if (!/^\d+$/.test(values.days as string) || days < 1 || days > 3650) errors.days = e.days;
         if (client && !values.allow_mtls && !values.allow_signed) errors.allow = e.allow;
+        const renew_days = Number(values.renew_days);
+        if (client && values.allow_renew && (!/^\d+$/.test(values.renew_days as string) || renew_days < 1 || renew_days > days))
+            errors.renew_days = e.renew_days;
         // An attribute certificate is its attributes: it needs at least one.
         if (!client && roles && groups && !roles.length && !groups.length) errors.roles = e.no_attributes;
         const key_type = (KEY_TYPES as readonly string[]).includes(values.key_type as string) ? (values.key_type as KeyType) : "ec-p256";
@@ -312,7 +331,10 @@ router.post(
         if (authorities.length && !(authority && can_issue(authority))) errors.authority_id = e.authority;
 
         let csr: Awaited<ReturnType<typeof checkCsr>> | null = null;
-        if (from_csr) {
+        if (from_browser) {
+            csr = browser_csr ? await checkCsr(browser_csr) : null;
+            if (!csr?.ok) errors.key_source = e.browser_key;
+        } else if (from_csr) {
             if (!values.csr) errors.csr = e.required;
             else {
                 csr = await checkCsr(values.csr as string);
@@ -321,7 +343,7 @@ router.post(
         }
         // Holder: the fields; without a CN, the CSR's subject, or else CN=<name>.
         let holder_dn: string | null;
-        if (!values.dn_cn && csr?.ok) holder_dn = normalizeDn(csr.subject);
+        if (!values.dn_cn && csr?.ok && from_csr) holder_dn = normalizeDn(csr.subject);
         else holder_dn = dn_of({ ...values, dn_cn: (values.dn_cn as string) || (values.name as string) || "api" }, errors, e);
         values.dn_c = (values.dn_c as string).toUpperCase();
         if (!holder_dn && !errors.dn_c) errors.dn = e.dn;
@@ -343,14 +365,24 @@ router.post(
             const issued = await issue_client_certificate({
                 ...common,
                 key: csr?.ok ? { csr_public_key: csr.publicKey } : { generate: key_type },
+                key_source: from_browser ? "browser" : undefined,
                 allow_mtls: values.allow_mtls as boolean,
                 allow_signed: values.allow_signed as boolean,
+                allow_renew: values.allow_renew as boolean,
+                renew_days: values.allow_renew ? renew_days : 14,
             });
-            // The generated private key is shown here once: nothing secret is stored or put in a URL.
-            return res.render("portal/api/issued", { credential: issued.credential, certificate_pem: issued.certificate_pem, private_key_pem: issued.private_key_pem, token: null });
+            // A generated private key is shown here once: nothing secret is stored or put in a URL. A key made in
+            // the browser is put back in by csr.js, from sessionStorage.
+            return res.render("portal/api/issued", {
+                credential: issued.credential,
+                certificate_pem: issued.certificate_pem,
+                private_key_pem: issued.private_key_pem,
+                browser_key_ref: from_browser ? browser_key_ref : null,
+                token: null,
+            });
         }
         const issued = await issue_attribute_certificate(common);
-        res.render("portal/api/issued", { credential: issued.credential, certificate_pem: null, private_key_pem: null, token: issued.token });
+        res.render("portal/api/issued", { credential: issued.credential, certificate_pem: null, private_key_pem: null, browser_key_ref: null, token: issued.token });
     }),
 );
 
@@ -366,7 +398,7 @@ router.get(
         const base = `${res.locals.api_base}/${credential.id}`;
         const ca_items = authority?.certificate ? [...pemBlocks(authority.certificate), ...ders(authority.chain)] : [];
         const ca_dl = authority ? ca_downloads(authority, ca_base(res)) : [];
-        const revoked = !!credential.revoked_at;
+        const revoked = is_revoked(credential);
         let items: ViewerItem[] = [];
         let token = null;
         if (credential.certificate) {
@@ -377,8 +409,13 @@ router.get(
             items = token ? [await ac_item(token.der, authority?.certificate ?? null, `${base}/token.pem`), ...ca] : ca;
         }
         if (revoked && (credential.certificate || token)) items[0].status = "revoked";
+        const [renewed_from, renewed_to] = await Promise.all([
+            credential.renewed_from_id ? get_credential(credential.renewed_from_id) : null,
+            renewal_of(credential.id),
+        ]);
         res.render("portal/api/credential", {
             credential: { ...credential, status: credential_status(credential) },
+            renewal: { opens: renewal_opens(credential), from: renewed_from, to: renewed_to, overlap_minutes: RENEWAL_OVERLAP_MS / 60_000 },
             authority,
             token: token?.encoded ?? null,
             items,
@@ -405,6 +442,20 @@ router.get(
         const token = credential && credential_token(credential);
         if (!token) return next();
         pem_download(res, `${credential!.serial}.ac.pem`, token.pem);
+    }),
+);
+
+/** Whether a client certificate may renew itself, and how long before expiry. */
+router.post(
+    "/:id/endurnyjun",
+    h(async (req, res, next) => {
+        const credential = await get_credential(req.params.id as string);
+        if (!credential || credential.kind !== "CLIENT_CERTIFICATE") return next();
+        const days = Number(text(req, "renew_days", 4));
+        const lifetime = (credential.not_after.getTime() - credential.not_before.getTime()) / 86_400_000;
+        const renew_days = Number.isInteger(days) && days >= 1 && days <= Math.ceil(lifetime) ? days : credential.renew_days;
+        await set_renewal(credential.id, checked(req, "allow_renew"), renew_days);
+        res.redirect(303, res.locals.url(`${res.locals.api_base}/${credential.id}`));
     }),
 );
 

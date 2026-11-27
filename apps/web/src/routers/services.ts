@@ -1,5 +1,4 @@
 import express from "express";
-import { EXAMPLE_ALERT } from "../server";
 
 const router = express.Router();
 
@@ -12,15 +11,12 @@ export const SERVICES = [
 ] as const;
 
 router.get("/", (req, res) => {
-    return res.render("services/index", {
-        alert: EXAMPLE_ALERT,
-    });
+    return res.render("services/index");
 });
 
 for (const service of SERVICES) {
     router.get(`/${service.slug}`, (req, res) => {
         return res.render("services/detail", {
-            alert: EXAMPLE_ALERT,
             service,
             services: SERVICES,
         });

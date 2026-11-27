@@ -1,0 +1,81 @@
+<% const st = t.portal.status; %>
+<%- include('../partials/top', { page_title: st.title }) %>
+<%
+    const dot = { OPERATIONAL: 'bg-green-500', MAINTENANCE: 'bg-gray-400', DEGRADED: 'bg-amber-500', OUTAGE: 'bg-red-500' };
+    const chip = { RESOLVED: 'bg-gray-100 text-black/60', COMPLETED: 'bg-gray-100 text-black/60', SCHEDULED: 'bg-gray-100 text-black/80', IN_PROGRESS: 'bg-yellow-100 text-black/80', INVESTIGATING: 'bg-red-50 text-red-800', IDENTIFIED: 'bg-yellow-100 text-black/80', MONITORING: 'bg-green-100 text-green-900' };
+    const names = (i) => i.system_ids.map((id) => system_names[id]).filter(Boolean).join(', ');
+    const latest = (i) => i.updates[0];
+%>
+
+<div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0">
+        <h1 class="text-2xl font-semibold"><%= st.title %></h1>
+        <p class="mt-1 max-w-2xl text-black/60"><%= st.intro %></p>
+    </div>
+    <div class="flex shrink-0 flex-wrap gap-2">
+        <a href="<%= url(status_base + '/ny?tegund=vidhald') %>" class="flex items-center gap-2 bg-white px-4 py-2.5 text-sm font-medium transition-colors duration-200 hover:bg-gray-200"><%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= st.new_maintenance %></a>
+        <a href="<%= url(status_base + '/ny') %>" class="flex items-center gap-2 bg-black px-4 py-2.5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= st.new_incident %></a>
+    </div>
+</div>
+
+<%# Right now: what the public page shows at the top, and each system's status. %>
+<section class="mt-6 bg-white p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-semibold"><%= st.now %></h2>
+        <a href="<%= public_url %><%= lang === 'en' ? '/en' : '' %>/bilanir" target="_blank" rel="noopener" class="flex items-center gap-1.5 text-sm text-black/60 hover:text-black"><%= st.view_public %> <%- include('../partials/icon', { name: 'external', cls: 'size-4' }) %></a>
+    </div>
+    <p class="mt-3 inline-flex items-center gap-3 bg-black px-4 py-2.5 font-medium text-gray-100"><span class="size-3 <%= dot[snapshot.level] %>"></span><%= t.status_page.overall[snapshot.level] %></p>
+    <ul class="mt-4 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+        <% for (const s of snapshot.systems.filter((x) => x.visible)) { %>
+        <li class="flex items-center justify-between gap-3 bg-gray-50 px-4 py-3 text-sm">
+            <span class="truncate"><%= s.name_is %></span>
+            <span class="flex shrink-0 items-center gap-2 font-medium"><span class="size-2.5 <%= dot[s.level] %>"></span><%= st.levels[s.level] %></span>
+        </li>
+        <% } %>
+    </ul>
+</section>
+
+<% const table = (rows, empty) => { %>
+<% if (!rows.length) { %><p class="px-6 pt-3 pb-6 text-sm text-black/50"><%= empty %></p><% } else { %>
+<div class="relative overflow-x-auto pb-3">
+    <table class="w-full text-left text-sm">
+        <tbody class="align-top">
+            <% for (const i of rows) { const u = latest(i); %>
+            <tr class="relative transition-colors duration-200 hover:bg-yellow-50">
+                <td class="w-6 py-3.5 pl-6"><span class="mt-1 block size-3 <%= dot[i.impact] %>"></span></td>
+                <td class="px-3 py-3">
+                    <a href="<%= url(status_base + '/' + i.id) %>" class="font-medium after:absolute after:inset-0"><%= i.title_is %></a>
+                    <p class="text-xs text-black/50"><%= st.impacts[i.impact] %><%= names(i) ? ' · ' + names(i) : '' %><% if (i.external_key) { %> · <%= st.fields.via_api %><% } %></p>
+                    <% if (u) { %><p class="mt-1 line-clamp-1 max-w-2xl text-xs text-black/60"><%= u.body_is %></p><% } %>
+                </td>
+                <td class="hidden px-3 py-3 whitespace-nowrap text-black/60 sm:table-cell">
+                    <%= i.kind === 'MAINTENANCE' ? datetime(i.starts_at) + ' – ' + datetime(i.ends_at) : datetime(i.starts_at) %>
+                    <% if (u) { %><span class="block text-xs text-black/40"><%= datetime(u.created_at) %></span><% } %>
+                </td>
+                <td class="px-6 py-3 text-right"><span class="inline-block px-2 py-0.5 text-xs font-medium whitespace-nowrap <%= chip[i.state] %>"><%= st.states[i.state] %></span></td>
+            </tr>
+            <% } %>
+        </tbody>
+    </table>
+</div>
+<% } %>
+<% } %>
+
+<section class="mt-4 bg-white">
+    <h2 class="px-6 pt-6 text-lg font-semibold"><%= st.active %></h2>
+    <% table([...active, ...stale], st.none_active) %>
+</section>
+
+<% if (upcoming.length) { %>
+<section class="mt-4 bg-white">
+    <h2 class="px-6 pt-6 text-lg font-semibold"><%= st.upcoming %></h2>
+    <% table(upcoming, '') %>
+</section>
+<% } %>
+
+<section class="mt-4 bg-white">
+    <h2 class="px-6 pt-6 text-lg font-semibold"><%= st.closed %></h2>
+    <% table(closed, st.none_closed) %>
+</section>
+
+<%- include('../partials/bottom') %>

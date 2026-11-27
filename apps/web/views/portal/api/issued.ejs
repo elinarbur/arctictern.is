@@ -9,6 +9,7 @@
         token ? block('token', a.issued.token, token, null, 5) : null,
         certificate_pem ? block('certificate', a.issued.certificate, certificate_pem, 'client.pem', 10) : null,
         private_key_pem ? block('private-key', a.issued.private_key, private_key_pem, 'client.key', 6) : null,
+        browser_key_ref ? { ...block('private-key', a.issued.private_key, '', 'client.key', 6), browser: browser_key_ref } : null,
     ].filter(Boolean);
 %>
 
@@ -20,12 +21,14 @@
     <a href="<%= url(api_base + '/' + credential.id) %>" class="text-sm text-black/60 hover:text-black"><%= credential.name %></a>
 </div>
 
-<% if (private_key_pem) { %><p class="mt-4 max-w-3xl bg-yellow-100 px-4 py-3 text-sm text-black/80"><%= a.issued.once %></p><% } %>
+<% if (private_key_pem || browser_key_ref) { %><p class="mt-4 max-w-3xl bg-yellow-100 px-4 py-3 text-sm text-black/80"><%= a.issued.once %></p><% } %>
 <% if (token) { %><p class="mt-4 max-w-3xl bg-gray-100 px-4 py-3 text-sm text-black/70"><%= a.issued.once_token %></p><% } %>
 
+<%# Keeps htmx from snapshotting this page (with the private key or token in it) into sessionStorage. %>
+<div hx-history="false" hidden></div>
 <section class="mt-4 max-w-3xl space-y-6 bg-white p-6 sm:p-8">
     <% for (const b of blocks) { %>
-    <div>
+    <div <%= b.browser ? 'data-browser-key-block' : '' %>>
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-semibold"><%= b.title %></h2>
             <div class="flex gap-2">
@@ -33,7 +36,8 @@
                 <% if (b.filename) { %><button type="button" class="<%= btn %>" data-download="<%= b.filename %>" data-download-from="#<%= b.id %>"><%- include('../partials/icon', { name: 'download', cls: 'size-3.5' }) %> <%= b.filename %></button><% } %>
             </div>
         </div>
-        <textarea id="<%= b.id %>" readonly rows="<%= b.rows %>" class="<%= area %>" spellcheck="false"><%= b.value %></textarea>
+        <textarea id="<%= b.id %>" readonly rows="<%= b.rows %>" class="<%= area %>" spellcheck="false" <% if (b.browser) { %>data-browser-key-fill="<%= b.browser %>"<% } %>><%= b.value %></textarea>
+        <% if (b.browser) { %><p class="mt-1 text-xs text-black/50"><%= a.issued.browser_key %></p><p class="mt-1 bg-red-50 px-3 py-2 text-xs text-red-900" data-browser-key-missing hidden><%= a.issued.browser_key_missing %></p><% } %>
     </div>
     <% } %>
     <div>

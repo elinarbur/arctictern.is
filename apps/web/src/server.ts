@@ -10,6 +10,7 @@ import { user_sites_router } from "@/src/routers/user-sites";
 import { web_services_router } from "@/src/routers/web-services";
 import { hook_receiver } from "@/src/webhooks/receiver";
 import { api_router } from "@/src/api/router";
+import { status_banner, status_page } from "@/src/status/public";
 import { randomUUID } from "crypto";
 import express, { Request, Response } from "express";
 import { statSync } from "fs";
@@ -63,22 +64,13 @@ app.use((req, res, next) => {
     next();
 });
 
-/*export const EXAMPLE_ALERT = {
-    type: "WARNING",
-    message: {
-        is: "Bilun í stofnkerfi Mílu kann að valda truflunum fyrir viðskiptavini á Norðurlandi-Eystra",
-        en: "An outage in Míla's core network may cause disruptions for customers in Northeast Iceland",
-    },
-    id: "alert_51d88fcafc9a4ae79add92cde6dac512",
-};*/
-export const EXAMPLE_ALERT = null;
-
 app.get("/health", (_req, res) => {
     return res.status(200).send("OK");
 });
 
 // All localized pages live on this router; it's mounted once per locale below.
 const pages = express.Router();
+pages.use(status_banner); // the incident/maintenance banner at the top of public pages (src/status/public.ts)
 pages.use("/vefthjonustur", web_services_router);
 pages.use("/thjonusta", services_router);
 pages.use(user_sites_router); // /~<user>/... (not linked from nav)
@@ -87,47 +79,26 @@ pages.use("/greida/:id", checkout_router(payment_links)); // pay by link (not li
 pages.use("/bakvinnsla", portal_router); // staff portal (not linked from nav; mTLS + sign-in, see src/portal/auth/mtls.ts)
 
 pages.get("/", (req: Request, res: Response) => {
-    return res.render("content/home", {
-        alert: EXAMPLE_ALERT,
-    });
+    return res.render("content/home");
 });
 
 pages.get("/um-okkur", (req: Request, res: Response) => {
-    return res.render("content/about", {
-        alert: EXAMPLE_ALERT,
-    });
+    return res.render("content/about");
 });
 
 pages.get("/hafa-samband", (req: Request, res: Response) => {
-    return res.render("content/contact", {
-        alert: EXAMPLE_ALERT,
-    });
+    return res.render("content/contact");
 });
 
-// Dummy status data until there's a real source. Keys match t.status_page.systems / t.status_page.states.
-const SYSTEM_STATUS = [
-    { key: "website", state: "operational" },
-    { key: "hosting", state: "operational" },
-    { key: "network", state: "operational" },
-    { key: "phone", state: "operational" },
-    { key: "email", state: "operational" },
-] as const;
-
-pages.get("/bilanir", (req: Request, res: Response) => {
-    return res.render("content/status", {
-        alert: EXAMPLE_ALERT,
-        incidents: EXAMPLE_ALERT ? [EXAMPLE_ALERT] : [],
-        systems: SYSTEM_STATUS,
-        updated_at: new Date(),
-    });
-});
+// Upplýsingaborð: systems, incidents and maintenance, managed in Bakvinnsla and over the API (src/status/).
+pages.get("/bilanir", status_page);
 
 pages.get("/skjol/almennir-skilmalar", (req: Request, res: Response) => {
-    return res.render("content/document", { alert: EXAMPLE_ALERT, doc: "terms" });
+    return res.render("content/document", { doc: "terms" });
 });
 
 pages.get("/skjol/personuverndarstefna", (req: Request, res: Response) => {
-    return res.render("content/document", { alert: EXAMPLE_ALERT, doc: "privacy" });
+    return res.render("content/document", { doc: "privacy" });
 });
 
 app.use("/en", with_locale("en"), pages);

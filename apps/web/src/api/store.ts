@@ -51,6 +51,10 @@ export type CredentialRow = {
     key_source: string | null;
     allow_mtls: boolean;
     allow_signed: boolean;
+    /** The holder may renew itself within `renew_days` of expiry (client certificates). */
+    allow_renew: boolean;
+    renew_days: number;
+    renewed_from_id: string | null;
     not_before: Date;
     not_after: Date;
     revoked_at: Date | null;
@@ -61,6 +65,9 @@ export type CredentialRow = {
 };
 
 export type NewCredential = Omit<CredentialRow, "id" | "revoked_at" | "last_used_at" | "last_used_via" | "created_at">;
+
+/** Revoked as of `now` (a renewal revokes its predecessor a little later, so revoked_at can be ahead). */
+export const is_revoked = (c: Pick<CredentialRow, "revoked_at">, now = new Date()) => !!c.revoked_at && c.revoked_at <= now;
 
 const demo = { authorities: [] as AuthorityRow[], credentials: [] as CredentialRow[] };
 
@@ -157,14 +164,29 @@ export const create_credential = async (row: NewCredential): Promise<CredentialR
     return db().apiCredential.create({ data });
 };
 
-export const revoke_credential = async (id: string) => {
-    const now = new Date();
+/** Revokes from `at` (now by default). Never pushes an earlier revocation later. */
+export const revoke_credential = async (id: string, at = new Date()) => {
     if (demo_mode()) {
         const c = demo.credentials.find((c) => c.id === id);
-        if (c && !c.revoked_at) c.revoked_at = now;
+        if (c && (!c.revoked_at || c.revoked_at > at)) c.revoked_at = at;
         return;
     }
-    await db().apiCredential.updateMany({ where: { id, revoked_at: null }, data: { revoked_at: now } });
+    await db().apiCredential.updateMany({ where: { id, OR: [{ revoked_at: null }, { revoked_at: { gt: at } }] }, data: { revoked_at: at } });
+};
+
+export const set_renewal = async (id: string, allow_renew: boolean, renew_days: number) => {
+    if (demo_mode()) {
+        const c = demo.credentials.find((c) => c.id === id);
+        if (c) Object.assign(c, { allow_renew, renew_days });
+        return;
+    }
+    await db().apiCredential.update({ where: { id }, data: { allow_renew, renew_days } });
+};
+
+/** The credential that renewed this one, if any. */
+export const renewal_of = async (id: string): Promise<CredentialRow | null> => {
+    if (demo_mode()) return demo.credentials.find((c) => c.renewed_from_id === id) ?? null;
+    return db().apiCredential.findFirst({ where: { renewed_from_id: id } });
 };
 
 /** Records use, at most once a minute per credential (it's informational, not worth a write per request). */

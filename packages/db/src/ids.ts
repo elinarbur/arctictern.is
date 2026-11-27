@@ -58,6 +58,12 @@ export const ID_PREFIXES = {
     api_authority: "apica",
     /** api_credentials: API keys (client certificates and attribute certificates) */
     api_credential: "apikey",
+    /** status_systems: what the public status page (Upplýsingaborð) lists */
+    status_system: "stsys",
+    /** status_incidents: incidents and scheduled maintenance on the status page */
+    status_incident: "stinc",
+    /** status_updates: the timeline of an incident */
+    status_update: "stupd",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;

@@ -1,6 +1,7 @@
 import type { Dictionary } from "./is";
 import { billing_text } from "./portal-billing";
 import { api_text } from "./portal-api";
+import { status_text } from "./portal-status";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
 
@@ -227,22 +228,42 @@ export const en: Dictionary = {
         html_title: "Service status",
         title: "Service status",
         subtitle: "Current service status and incident reports",
+        overall: {
+            OPERATIONAL: "All systems operational",
+            MAINTENANCE: "Maintenance in progress",
+            DEGRADED: "Degraded performance",
+            OUTAGE: "Outage",
+        },
+        levels: {
+            OPERATIONAL: "Operational",
+            MAINTENANCE: "Maintenance",
+            DEGRADED: "Degraded",
+            OUTAGE: "Outage",
+        },
+        states: {
+            INVESTIGATING: "Investigating",
+            IDENTIFIED: "Identified",
+            MONITORING: "Monitoring",
+            RESOLVED: "Resolved",
+            SCHEDULED: "Scheduled",
+            IN_PROGRESS: "In progress",
+            COMPLETED: "Completed",
+        },
         incidents_title: "Incidents",
         no_incidents: "No outages or disruptions have been reported.",
+        upcoming_title: "Scheduled maintenance",
         systems_title: "System status",
+        history_title: "Past events",
+        history_empty: "No outages in the last {days} days.",
+        affects: "Affects",
+        started: "Started",
+        window: "Window",
+        lasted: "Lasted",
         last_updated: "Last updated",
-        states: {
-            operational: "Operational",
-            degraded: "Degraded",
-            outage: "Outage",
-        },
-        systems: {
-            website: "Website and web services",
-            hosting: "Hosting and data storage",
-            network: "Networking",
-            phone: "Phone systems",
-            email: "Email",
-        },
+        unavailable: "System status couldn't be loaded. Please try again shortly.",
+        report_title: "Noticed a problem?",
+        report_body: "If something isn't working as it should and it isn't reported here, let us know and we'll look into it right away.",
+        banner_upcoming: "Scheduled maintenance",
     },
     documents: {
         placeholder_notice: "This is placeholder content, not the final text.",
@@ -445,6 +466,7 @@ export const en: Dictionary = {
             customers: "Customers",
             dcim: "DCIM",
             tools: "Tools",
+            status: "Status page",
             settings: "Settings",
             account: "My account",
         },
@@ -647,6 +669,7 @@ export const en: Dictionary = {
         settings: settings_text.en,
         dns: dns_text.en,
         api_keys: api_text.en,
+        status: status_text.en,
         tools: {
             nav: { webhooks: "Webhooks" },
         },

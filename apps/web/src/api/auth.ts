@@ -1,6 +1,6 @@
 import { decodeCert, issuedBy, parseAttributeCertificate, readTlv, verifyAttributeCertificate, verifySignedData, x509, type SignerId } from "@arctictern/x509";
 import { api_audience, sha256_hex } from "@/src/api/issue";
-import { authority_by_key_id, find_credential, get_authority, mark_used, type CredentialRow } from "@/src/api/store";
+import { authority_by_key_id, find_credential, get_authority, is_revoked, mark_used, type CredentialRow } from "@/src/api/store";
 import { timingSafeEqual } from "crypto";
 import type { Request } from "express";
 import type { TLSSocket } from "tls";
@@ -65,7 +65,7 @@ export const canonical_request = (method: string, path: string, host: string, bo
 /** Checks shared by every method: the row is active, in date, and issued by one of our CAs. */
 const check_row = async (row: CredentialRow | null, now: Date): Promise<string | null> => {
     if (!row) return "unknown_credential";
-    if (row.revoked_at) return "revoked";
+    if (is_revoked(row, now)) return "revoked";
     if (now < row.not_before || now > row.not_after) return "expired";
     if (!(await get_authority(row.authority_id))?.certificate) return "unknown_authority";
     return null;

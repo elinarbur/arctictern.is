@@ -698,41 +698,141 @@ enum ApiCredentialKind {
 /// An issued API credential.
 model ApiCredential {
   /// "apikey_…" (new_id("api_credential"), see src/ids.ts)
-  id            String            @id
-  kind          ApiCredentialKind
-  name          String
-  description   String?
-  authority_id  String
-  authority     ApiAuthority      @relation(fields: [authority_id], references: [id], onDelete: Restrict)
+  id              String            @id
+  kind            ApiCredentialKind
+  name            String
+  description     String?
+  authority_id    String
+  authority       ApiAuthority      @relation(fields: [authority_id], references: [id], onDelete: Restrict)
   /// Holder: the subject DN (client certificates) or holder name (attribute certificates).
-  holder_dn     String
-  roles         String[]          @default([])
-  groups        String[]          @default([])
+  holder_dn       String
+  roles           String[]          @default([])
+  groups          String[]          @default([])
   /// Who it's for: our API's identifier(s), e.g. https://arctictern.is/api.
-  audience      String[]          @default([])
+  audience        String[]          @default([])
   /// Serial (hex, no leading zeros) and SHA-256 of the DER: how a presented credential is found.
-  serial        String            @unique
-  fingerprint   String            @unique
+  serial          String            @unique
+  fingerprint     String            @unique
   /// Client certificates: subject key identifier (hex, for CMS signers identified by SKI) and the certificate
   /// itself (public). Attribute certificates are bearer secrets, so only their fingerprint is kept.
-  key_id        String?           @unique
-  certificate   String?
-  /// "generated" (key made here, handed over once) or "csr" (key never left the client).
+  key_id          String?           @unique
+  certificate     String?
   /// Attribute certificates: the token itself (PEM), encrypted, so it can be viewed and downloaded again in
   /// Bakvinnsla. Null for tokens issued before this was kept.
-  token         String?
-  key_source    String?
-  allow_mtls    Boolean           @default(false)
-  allow_signed  Boolean           @default(false)
-  not_before    DateTime
-  not_after     DateTime
-  revoked_at    DateTime?
-  last_used_at  DateTime?
+  token           String?
+  /// "generated" (key made here, handed over once), "csr" (key never left the client), "browser" (made in the
+  /// staff member's browser) or "renewal" (a CSR sent by the holder itself, see allow_renew).
+  key_source      String?
+  allow_mtls      Boolean           @default(false)
+  allow_signed    Boolean           @default(false)
+  /// Client certificates: the holder may renew itself (POST /api/credentials/renew with a new key's CSR) within
+  /// `renew_days` of expiry. The renewal is a new row (renewed_from_id); this one is then revoked after a short
+  /// overlap (revoked_at in the near future).
+  allow_renew     Boolean           @default(false)
+  renew_days      Int               @default(14)
+  renewed_from_id String?
+  not_before      DateTime
+  not_after       DateTime
+  /// Revoked from this moment on; may be in the near future (the overlap after a renewal).
+  revoked_at      DateTime?
+  last_used_at    DateTime?
   /// "mtls", "signed" or "bearer".
-  last_used_via String?
-  created_at    DateTime          @default(now())
-  created_by    String?
+  last_used_via   String?
+  created_at      DateTime          @default(now())
+  created_by      String?
 
   @@index([authority_id])
   @@map("api_credentials")
+}
+
+// ---- Upplýsingaborð (public status page, /bilanir) -------------------------------------------------------
+
+/// How a system is doing. Worst first: OUTAGE > DEGRADED > MAINTENANCE > OPERATIONAL.
+enum StatusLevel {
+  OPERATIONAL
+  MAINTENANCE
+  DEGRADED
+  OUTAGE
+}
+
+enum StatusIncidentKind {
+  INCIDENT
+  MAINTENANCE
+}
+
+/// Incidents: INVESTIGATING → IDENTIFIED → MONITORING → RESOLVED. Maintenance: SCHEDULED → IN_PROGRESS → COMPLETED.
+enum StatusIncidentState {
+  INVESTIGATING
+  IDENTIFIED
+  MONITORING
+  RESOLVED
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+}
+
+/// A system on the status page ("Netkerfi", "Símkerfi", ...).
+model StatusSystem {
+  /// "stsys_…"
+  id             String       @id
+  /// Stable name for the API (e.g. "network"): agents name systems by it.
+  slug           String       @unique
+  name_is        String
+  name_en        String
+  description_is String?
+  description_en String?
+  position       Int          @default(0)
+  visible        Boolean      @default(true)
+  /// Set by hand; shown unless an active incident is worse. Null: from incidents only.
+  manual_level   StatusLevel?
+  created_at     DateTime     @default(now())
+  updated_at     DateTime     @updatedAt
+
+  @@map("status_systems")
+}
+
+/// An incident or scheduled maintenance. Active while not RESOLVED/COMPLETED (maintenance: also only within its
+/// window, unless set IN_PROGRESS by hand).
+model StatusIncident {
+  /// "stinc_…"
+  id           String              @id
+  kind         StatusIncidentKind
+  /// What it does to the systems it affects: DEGRADED or OUTAGE (incidents), MAINTENANCE (maintenance).
+  impact       StatusLevel
+  state        StatusIncidentState
+  title_is     String
+  title_en     String?
+  /// Affected systems (status_systems ids).
+  system_ids   String[]            @default([])
+  /// Started (incidents) or the window's start (maintenance).
+  starts_at    DateTime
+  /// Maintenance: the window's planned end.
+  ends_at      DateTime?
+  resolved_at  DateTime?
+  /// Set by API callers to find "their" open incident again (e.g. an alert's fingerprint).
+  external_key String?
+  created_by   String?
+  created_at   DateTime            @default(now())
+  updated_at   DateTime            @updatedAt
+  updates      StatusUpdate[]
+
+  @@index([resolved_at])
+  @@index([external_key])
+  @@map("status_incidents")
+}
+
+/// One entry in an incident's timeline.
+model StatusUpdate {
+  /// "stupd_…"
+  id          String              @id
+  incident_id String
+  incident    StatusIncident      @relation(fields: [incident_id], references: [id], onDelete: Cascade)
+  state       StatusIncidentState
+  body_is     String
+  body_en     String?
+  created_by  String?
+  created_at  DateTime            @default(now())
+
+  @@index([incident_id])
+  @@map("status_updates")
 }

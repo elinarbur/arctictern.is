@@ -8,6 +8,7 @@ import { invoices_component } from "@/src/portal/invoices";
 import { dcim_component } from "@/src/portal/dcim";
 import { settings_component } from "@/src/portal/settings";
 import { tools_component } from "@/src/portal/tools";
+import { status_component } from "@/src/portal/status";
 import { deploy_env } from "@/src/portal/auth/deploy-env";
 import { portal_auth } from "@/src/portal/auth/mtls";
 import { payments_component } from "@/src/portal/payments";
@@ -32,6 +33,7 @@ export const PORTAL_COMPONENTS: PortalComponent[] = [
     { key: "invoices", icon: "invoice", path: "/reikningar" },
     { key: "customers", icon: "users", path: "/vidskiptavinir" },
     { key: "dcim", icon: "server", path: "/dcim" },
+    { key: "status", icon: "pulse", path: "/upplysingabord" },
     { key: "tools", icon: "tools", path: "/verkfaeri" },
     { key: "settings", icon: "settings", path: "/stillingar" },
     { key: "account", icon: "user", path: "/adgangur" },
@@ -98,6 +100,7 @@ router.use("/greidslur", payments_component);
 router.use("/reikningar", invoices_component);
 router.use("/vidskiptavinir", customers_component);
 router.use("/dcim", dcim_component);
+router.use("/upplysingabord", status_component);
 router.use("/verkfaeri", tools_component);
 router.use("/stillingar", settings_component);
 router.use("/adgangur", account_component);

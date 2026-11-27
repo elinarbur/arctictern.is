@@ -23,6 +23,8 @@ import {
     create_authority,
     create_credential,
     default_authority,
+    is_revoked,
+    revoke_credential,
     get_authority,
     list_authorities,
     update_authority,
@@ -168,9 +170,11 @@ type Common = {
 
 export type IssuedClientCertificate = { credential: CredentialRow; certificate_pem: string; private_key_pem: string | null };
 
+type Renewal = { allow_renew?: boolean; renew_days?: number; renewed_from_id?: string | null; key_source?: string };
+
 /** A client certificate for a generated key (handed over once) or for the public key in a CSR. */
 export const issue_client_certificate = async (
-    opts: Common & { key: { generate: KeyType } | { csr_public_key: x509.PublicKey }; allow_mtls: boolean; allow_signed: boolean },
+    opts: Common & Renewal & { key: { generate: KeyType } | { csr_public_key: x509.PublicKey }; allow_mtls: boolean; allow_signed: boolean },
 ): Promise<IssuedClientCertificate> => {
     const { row: authority, signer } = await issuing_authority(opts.authority_id);
     let private_key_pem: string | null = null;
@@ -198,9 +202,12 @@ export const issue_client_certificate = async (
         key_id: await keyIdOf(cert),
         certificate: cert.toString("pem"),
         token: null,
-        key_source: "generate" in opts.key ? "generated" : "csr",
+        key_source: opts.key_source ?? ("generate" in opts.key ? "generated" : "csr"),
         allow_mtls: opts.allow_mtls,
         allow_signed: opts.allow_signed,
+        allow_renew: opts.allow_renew ?? false,
+        renew_days: opts.renew_days ?? 14,
+        renewed_from_id: opts.renewed_from_id ?? null,
         not_before: cert.notBefore,
         not_after: cert.notAfter,
         created_by: opts.created_by,
@@ -242,11 +249,66 @@ export const issue_attribute_certificate = async (opts: Common): Promise<IssuedA
         key_source: null,
         allow_mtls: false,
         allow_signed: false,
+        allow_renew: false,
+        renew_days: 14,
+        renewed_from_id: null,
         not_before: parsed.notBefore,
         not_after: parsed.notAfter,
         created_by: opts.created_by,
     });
     return { credential, token: encodeCert(der), der };
+};
+
+// ---- Renewal ----------------------------------------------------------------------------------------
+
+/** How long the old certificate keeps working after it's been renewed: time to roll the new one out. */
+export const RENEWAL_OVERLAP_MS = 60 * 60_000;
+
+/** When `c` may start renewing itself. */
+export const renewal_opens = (c: CredentialRow) => new Date(c.not_after.getTime() - c.renew_days * 86_400_000);
+
+export type RenewError = "not_renewable" | "too_early" | "already_renewed" | "same_key";
+
+/**
+ * A client certificate renewing itself: the holder proved it has the current key (it authenticated with it) and
+ * sends a CSR for a new key. The new certificate gets the same name, holder, roles, groups, audience and uses, for
+ * the same length of time; the old one is revoked RENEWAL_OVERLAP_MS later. Bearer tokens can't renew themselves:
+ * whoever has one could keep it alive forever.
+ */
+export const renew_client_certificate = async (
+    current: CredentialRow,
+    public_key: x509.PublicKey,
+    now = new Date(),
+): Promise<{ ok: true; issued: IssuedClientCertificate; chain_pem: string; old_revoked_at: Date } | { ok: false; error: RenewError; opens?: Date }> => {
+    if (current.kind !== "CLIENT_CERTIFICATE" || !current.allow_renew || is_revoked(current, now)) return { ok: false, error: "not_renewable" };
+    if (current.revoked_at) return { ok: false, error: "already_renewed" };
+    if (now < renewal_opens(current)) return { ok: false, error: "too_early", opens: renewal_opens(current) };
+    const new_key_id = Buffer.from(await public_key.getKeyIdentifier()).toString("hex");
+    if (new_key_id === current.key_id) return { ok: false, error: "same_key" };
+
+    const old_authority = await get_authority(current.authority_id);
+    const issued = await issue_client_certificate({
+        authority_id: old_authority && can_issue(old_authority) ? old_authority.id : null,
+        name: current.name,
+        description: current.description,
+        holder_dn: current.holder_dn,
+        roles: current.roles,
+        groups: current.groups,
+        audience: current.audience,
+        days: Math.max(1, Math.round((current.not_after.getTime() - current.not_before.getTime()) / 86_400_000)),
+        created_by: null,
+        key: { csr_public_key: public_key },
+        key_source: "renewal",
+        allow_mtls: current.allow_mtls,
+        allow_signed: current.allow_signed,
+        allow_renew: true,
+        renew_days: current.renew_days,
+        renewed_from_id: current.id,
+    });
+    const old_revoked_at = new Date(now.getTime() + RENEWAL_OVERLAP_MS);
+    await revoke_credential(current.id, old_revoked_at);
+    const authority = (await get_authority(issued.credential.authority_id))!;
+    return { ok: true, issued, chain_pem: (authority.certificate ?? "") + (authority.chain ?? ""), old_revoked_at };
 };
 
 /** A stored bearer token, decrypted: its DER (for viewing) and its x509url form (what goes in the header). */

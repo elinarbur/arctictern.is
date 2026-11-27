@@ -1,5 +1,6 @@
 import { billing_text } from "./portal-billing";
 import { api_text } from "./portal-api";
+import { status_text } from "./portal-status";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
 
@@ -226,22 +227,42 @@ export const is = {
         html_title: "Upplýsingaborð/bilanir",
         title: "Upplýsingaborð",
         subtitle: "Staða þjónustu og tilkynningar um bilanir",
+        overall: {
+            OPERATIONAL: "Öll kerfi virk",
+            MAINTENANCE: "Viðhald stendur yfir",
+            DEGRADED: "Skert virkni",
+            OUTAGE: "Bilun",
+        } as Record<string, string>,
+        levels: {
+            OPERATIONAL: "Virkt",
+            MAINTENANCE: "Viðhald",
+            DEGRADED: "Skert virkni",
+            OUTAGE: "Bilun",
+        } as Record<string, string>,
+        states: {
+            INVESTIGATING: "Í rannsókn",
+            IDENTIFIED: "Orsök fundin",
+            MONITORING: "Í vöktun",
+            RESOLVED: "Leyst",
+            SCHEDULED: "Fyrirhugað",
+            IN_PROGRESS: "Í gangi",
+            COMPLETED: "Lokið",
+        } as Record<string, string>,
         incidents_title: "Tilkynningar",
         no_incidents: "Engar bilanir eða truflanir hafa verið tilkynntar.",
+        upcoming_title: "Fyrirhugað viðhald",
         systems_title: "Staða kerfa",
+        history_title: "Liðnir atburðir",
+        history_empty: "Engar bilanir síðustu {days} daga.",
+        affects: "Hefur áhrif á",
+        started: "Hófst",
+        window: "Tímabil",
+        lasted: "Stóð í",
         last_updated: "Síðast uppfært",
-        states: {
-            operational: "Virkt",
-            degraded: "Skert virkni",
-            outage: "Bilun",
-        },
-        systems: {
-            website: "Vefur og vefþjónustur",
-            hosting: "Hýsing og gagnavistun",
-            network: "Netkerfi",
-            phone: "Símkerfi",
-            email: "Tölvupóstur",
-        },
+        unavailable: "Ekki tókst að sækja stöðu kerfa. Reyndu aftur eftir smá stund.",
+        report_title: "Verður þú var við bilun?",
+        report_body: "Ef eitthvað virkar ekki sem skyldi og það er ekki tilkynnt hér, láttu okkur vita og við skoðum málið strax.",
+        banner_upcoming: "Fyrirhugað viðhald",
     },
     documents: {
         placeholder_notice: "Þetta er bráðabirgðaefni og ekki endanlegur texti.",
@@ -445,6 +466,7 @@ export const is = {
             customers: "Viðskiptavinir",
             dcim: "DCIM",
             tools: "Verkfærakassi",
+            status: "Upplýsingaborð",
             settings: "Stillingar",
             account: "Aðgangurinn minn",
         },
@@ -647,6 +669,7 @@ export const is = {
         settings: settings_text.is,
         dns: dns_text.is,
         api_keys: api_text.is,
+        status: status_text.is,
         tools: {
             nav: { webhooks: "Vefkrókar" },
         },
