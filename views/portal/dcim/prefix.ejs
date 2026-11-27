@@ -1,0 +1,204 @@
+<% const d = t.portal.dcim; const f = d.fields; %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-xs text-black/50";
+    const err = (k) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : "";
+    const mode = values.mode || (next ? 'next' : 'manual');
+    const here = url(component_base + '/net/' + prefix.id);
+    const select_chevron = '<svg viewBox="0 0 20 20" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>';
+%>
+<%- include('../partials/top', { page_title: prefix.prefix }) %>
+
+<a href="<%= url(component_base) %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= d.nav.ipam %>
+</a>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-[2fr_1fr]">
+    <section class="bg-white p-6 sm:p-8">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0">
+                <% if (parents.length) { %>
+                <p class="mb-1 flex flex-wrap items-center gap-1 text-xs text-black/50">
+                    <% for (const p of parents) { %><a href="<%= url(component_base + '/net/' + p.id) %>" class="font-mono hover:text-black"><%= p.prefix %></a><span aria-hidden="true">›</span><% } %>
+                </p>
+                <% } %>
+                <h1 class="font-mono text-2xl font-semibold"><%= prefix.prefix %></h1>
+                <% if (prefix.description) { %><p class="mt-1 text-black/60"><%= prefix.description %></p><% } %>
+            </div>
+            <div class="flex gap-2">
+                <a href="<%= here + '/breyta' %>" class="h-10 bg-gray-100 px-4 py-2.5 text-sm font-medium transition-colors duration-200 hover:bg-gray-200"><%= d.actions.edit %></a>
+                <form method="post" action="<%= here + '/eyda' %>" hx-confirm="<%= d.confirm.delete_prefix %>">
+                    <button type="submit" class="h-10 bg-gray-100 px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= d.actions.delete %></button>
+                </form>
+            </div>
+        </div>
+
+        <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-4">
+            <div><dt class="text-xs text-black/50"><%= f.usage %></dt><dd class="mt-0.5 tabular-nums"><%= prefix.percent !== null ? `${prefix.used} ${d.of} ${prefix.usable.toLocaleString(lang === 'is' ? 'is-IS' : 'en-GB')} (${prefix.percent}%)` : `${prefix.used} ${d.addresses_count}` %></dd></div>
+            <div><dt class="text-xs text-black/50"><%= f.vlan %></dt><dd class="mt-0.5 tabular-nums"><%= prefix.vlan ?? '–' %></dd></div>
+            <div><dt class="text-xs text-black/50"><%= f.gateway %></dt><dd class="mt-0.5 font-mono text-[13px] break-all"><%= prefix.gateway || '–' %></dd></div>
+            <div><dt class="text-xs text-black/50"><%= f.created %></dt><dd class="mt-0.5"><%= date(prefix.created_at) %></dd></div>
+        </dl>
+    </section>
+
+    <section class="bg-white p-6 sm:p-8">
+        <h2 class="text-lg font-semibold"><%= f.children %></h2>
+        <% if (!children.length) { %>
+        <p class="mt-3 text-sm text-black/30">–</p>
+        <% } else { %>
+        <ul class="mt-3 -mx-3">
+            <% for (const c of children) { %>
+            <li>
+                <a href="<%= url(component_base + '/net/' + c.id) %>" class="flex items-center justify-between gap-3 p-3 transition-colors duration-200 hover:bg-yellow-50">
+                    <span class="min-w-0">
+                        <span class="block font-mono text-[13px] font-medium"><%= c.prefix %></span>
+                        <% if (c.description) { %><span class="block truncate text-xs text-black/50"><%= c.description %></span><% } %>
+                    </span>
+                    <span class="text-xs whitespace-nowrap text-black/50 tabular-nums"><%= c.percent !== null ? c.percent + '%' : c.used %></span>
+                </a>
+            </li>
+            <% } %>
+        </ul>
+        <% } %>
+    </section>
+</div>
+
+<section class="mt-4 bg-white" id="vistfong">
+    <h2 class="px-6 pt-6 text-lg font-semibold sm:px-8"><%= d.addresses %></h2>
+
+    <%# Add an address; the VM can be an existing one or created on the spot. %>
+    <form method="post" action="<%= here + '/vistfong' %>" class="mx-6 mt-4 bg-gray-50 p-4 sm:mx-8 sm:p-5" data-address-form>
+        <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <legend class="sr-only"><%= d.alloc.mode %></legend>
+            <label class="flex items-center gap-2 <%= next ? '' : 'opacity-40' %>">
+                <input type="radio" name="mode" value="next" class="accent-black" <%= mode === 'next' ? 'checked' : '' %> <%= next ? '' : 'disabled' %> />
+                <%= d.use_next %> <span class="font-mono text-[13px] text-black/60"><%= next || d.alloc.full %></span>
+            </label>
+            <label class="flex items-center gap-2">
+                <input type="radio" name="mode" value="manual" class="accent-black" <%= mode === 'manual' ? 'checked' : '' %> />
+                <%= d.alloc.modes.manual %>
+            </label>
+            <% if (eui64_ok) { %>
+            <label class="flex items-center gap-2">
+                <input type="radio" name="mode" value="eui64" class="accent-black" <%= mode === 'eui64' ? 'checked' : '' %> />
+                <%= d.alloc.modes.eui64 %>
+            </label>
+            <% } %>
+        </fieldset>
+
+        <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div data-show-mode="manual">
+                <label for="address" class="<%= label %>"><%= f.address %></label>
+                <input id="address" name="address" value="<%= values.address || '' %>" class="<%= input %> font-mono" placeholder="<%= next || '' %>" autocomplete="off" spellcheck="false" aria-invalid="<%= !!errors.address %>" />
+                <%- err('address') %>
+            </div>
+            <% if (eui64_ok) { %>
+            <div data-show-mode="eui64">
+                <label for="mac" class="<%= label %>"><%= f.mac_address %></label>
+                <input id="mac" name="mac" value="<%= values.mac || '' %>" class="<%= input %> font-mono" placeholder="<%= d.placeholders.mac %>" autocomplete="off" spellcheck="false" data-eui64-mac data-net64="<%= eui64_net %>" aria-invalid="<%= !!errors.mac %>" />
+                <p class="mt-1 font-mono text-xs text-black/50" data-eui64-out data-becomes="<%= d.alloc.becomes %>"></p>
+                <%- err('mac') %>
+            </div>
+            <% } %>
+            <div>
+                <label for="status" class="<%= label %>"><%= f.status %></label>
+                <span class="relative block">
+                    <select id="status" name="status" class="<%= input %> appearance-none pr-9">
+                        <% for (const s of statuses) { %><option value="<%= s %>" <%= (values.status || 'ACTIVE') === s ? 'selected' : '' %>><%= d.address_status[s] %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+            </div>
+            <div>
+                <label for="dns_name" class="<%= label %>"><%= f.dns_name %></label>
+                <input id="dns_name" name="dns_name" value="<%= values.dns_name || '' %>" class="<%= input %>" placeholder="<%= d.placeholders.dns_name %>" autocomplete="off" />
+            </div>
+            <div>
+                <label for="description" class="<%= label %>"><%= f.description %></label>
+                <input id="description" name="description" value="<%= values.description || '' %>" class="<%= input %>" />
+            </div>
+            <div>
+                <label for="vm" class="<%= label %>"><%= f.vm %></label>
+                <span class="relative block">
+                    <select id="vm" name="vm" class="<%= input %> appearance-none pr-9" data-vm-select>
+                        <option value=""><%= d.vm_choice.none %></option>
+                        <option value="__new__" <%= values.vm === '__new__' ? 'selected' : '' %>>+ <%= d.vm_choice.new %></option>
+                        <% for (const v of vms) { %><option value="<%= v.id %>" <%= values.vm === v.id ? 'selected' : '' %>><%= v.name %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+            </div>
+        </div>
+
+        <%# Quick-create a VM together with the address. %>
+        <div class="mt-4 hidden bg-white p-4" data-quick-vm>
+            <p class="text-sm font-semibold"><%= d.quick_vm %></p>
+            <p class="text-xs text-black/50"><%= d.quick_vm_hint %></p>
+            <div class="mt-3 grid gap-4 sm:grid-cols-3">
+                <div>
+                    <label for="new_vm_name" class="<%= label %>"><%= f.name %></label>
+                    <input id="new_vm_name" name="new_vm_name" value="<%= values.new_vm_name || '' %>" class="<%= input %>" placeholder="<%= d.placeholders.name %>" autocomplete="off" aria-invalid="<%= !!errors.new_vm_name %>" />
+                    <%- err('new_vm_name') %>
+                </div>
+                <div>
+                    <label for="new_vm_vmid" class="<%= label %>"><%= f.proxmox_vmid %></label>
+                    <input id="new_vm_vmid" name="new_vm_vmid" value="<%= values.new_vm_vmid || '' %>" class="<%= input %>" placeholder="<%= d.placeholders.vmid %>" autocomplete="off" />
+                </div>
+                <div>
+                    <label for="new_vm_node" class="<%= label %>"><%= f.proxmox_node %></label>
+                    <input id="new_vm_node" name="new_vm_node" value="<%= values.new_vm_node || '' %>" class="<%= input %>" placeholder="<%= d.placeholders.node %>" autocomplete="off" />
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="mt-4 flex h-11 items-center gap-2 bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+            <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= d.new_address %>
+        </button>
+    </form>
+
+    <% if (!addresses.length) { %>
+    <p class="px-6 pt-5 pb-6 text-sm text-black/50 sm:px-8"><%= d.empty_addresses %></p>
+    <% } else { %>
+    <div class="mt-2 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="text-xs text-black/50">
+                <tr>
+                    <th class="px-6 pt-5 pb-2 font-medium sm:pl-8"><%= f.address %></th>
+                    <th class="px-3 pt-5 pb-2 font-medium"><%= f.status %></th>
+                    <th class="hidden px-3 pt-5 pb-2 font-medium md:table-cell"><%= f.dns_name %></th>
+                    <th class="px-3 pt-5 pb-2 font-medium"><%= f.vm %></th>
+                    <th class="hidden px-3 pt-5 pb-2 font-medium lg:table-cell"><%= f.description %></th>
+                    <th class="px-6 pt-5 pb-2 sm:pr-8"><span class="sr-only"><%= d.actions.edit %></span></th>
+                </tr>
+            </thead>
+            <tbody class="align-top">
+                <% for (const a of addresses) { %>
+                <tr class="transition-colors duration-200 hover:bg-yellow-50">
+                    <td class="px-6 py-3 sm:pl-8">
+                        <span class="font-mono text-[13px] font-medium break-all"><%= a.address %></span>
+                        <% if (a.child) { %><a href="<%= url(component_base + '/net/' + a.child.id) %>" class="block text-xs text-black/40 hover:text-black"><%= f.in_child %> <span class="font-mono"><%= a.child.prefix %></span></a><% } %>
+                        <% if (a.mac_address) { %><span class="block font-mono text-xs text-black/40">MAC <%= a.mac_address %></span><% } %>
+                    </td>
+                    <td class="px-3 py-3"><%- include('chip', { kind: 'address', value: a.status }) %></td>
+                    <td class="hidden px-3 py-3 break-all text-black/70 md:table-cell"><%= a.dns_name || '' %></td>
+                    <td class="px-3 py-3"><% if (a.vm) { %><a href="<%= url(component_base + '/velar/' + a.vm.id) %>" class="at--custom-link"><%= a.vm.name %></a><% } %></td>
+                    <td class="hidden px-3 py-3 text-black/60 lg:table-cell"><%= a.description || '' %></td>
+                    <td class="px-6 py-2 sm:pr-8">
+                        <div class="flex justify-end gap-1">
+                            <a href="<%= url(component_base + '/vistfong/' + a.id + '/breyta') %>?aftur=<%= encodeURIComponent(here) %>" class="px-2.5 py-1.5 text-xs font-medium text-black/60 transition-colors duration-200 hover:bg-gray-100 hover:text-black"><%= d.actions.edit %></a>
+                            <form method="post" action="<%= url(component_base + '/vistfong/' + a.id + '/eyda') %>" hx-confirm="<%= d.confirm.delete_address %>">
+                                <input type="hidden" name="aftur" value="<%= here %>" />
+                                <button type="submit" class="px-2.5 py-1.5 text-xs font-medium text-black/60 transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= d.actions.delete %></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <% } %>
+            </tbody>
+        </table>
+        <div class="h-4"></div>
+    </div>
+    <% } %>
+</section>
+
+<%- include('../partials/bottom') %>

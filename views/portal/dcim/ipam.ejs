@@ -1,0 +1,55 @@
+<% const d = t.portal.dcim; %>
+<%- include('../partials/top', { page_title: d.nav.ipam }) %>
+
+<div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="text-2xl font-semibold"><%= d.prefixes %></h1>
+    <a href="<%= url(component_base + '/net/nytt') %>" class="flex items-center gap-2 bg-black px-4 py-2.5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+        <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= d.new_prefix %>
+    </a>
+</div>
+
+<div class="mt-6 overflow-x-auto bg-white">
+    <% if (!prefixes.length) { %>
+    <p class="p-6 text-sm text-black/50"><%= d.empty_prefixes %></p>
+    <% } else { %>
+    <table class="w-full text-left text-sm">
+        <thead class="text-xs text-black/50">
+            <tr>
+                <th class="px-6 pt-5 pb-2 font-medium"><%= d.fields.prefix %></th>
+                <th class="hidden px-3 pt-5 pb-2 font-medium md:table-cell"><%= d.fields.description %></th>
+                <th class="hidden px-3 pt-5 pb-2 font-medium sm:table-cell"><%= d.fields.vlan %></th>
+                <th class="px-6 pt-5 pb-2 font-medium"><%= d.fields.usage %></th>
+            </tr>
+        </thead>
+        <tbody>
+            <% for (const p of prefixes) { %>
+            <tr class="relative transition-colors duration-200 hover:bg-yellow-50">
+                <td class="py-3 pr-3" style="padding-left: <%= 1.5 + p.depth * 1.5 %>rem">
+                    <a href="<%= url(component_base + '/net/' + p.id) %>" class="flex items-center gap-2 after:absolute after:inset-0">
+                        <% if (p.depth) { %><span class="text-black/25" aria-hidden="true">└</span><% } %>
+                        <span class="font-mono text-[13px] font-medium"><%= p.prefix %></span>
+                        <span class="bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-black/50">IPv<%= p.family %></span>
+                    </a>
+                    <% if (p.description) { %><p class="mt-0.5 truncate text-black/50 md:hidden"><%= p.description %></p><% } %>
+                </td>
+                <td class="hidden px-3 py-3 text-black/70 md:table-cell"><%= p.description || '' %></td>
+                <td class="hidden px-3 py-3 tabular-nums sm:table-cell"><%= p.vlan ?? '' %></td>
+                <td class="px-6 py-3">
+                    <% if (p.percent !== null) { %>
+                    <div class="flex items-center gap-3">
+                        <div class="h-1.5 w-24 bg-gray-100"><div class="h-full <%= p.percent >= 90 ? 'bg-red-500' : 'bg-black' %>" style="width: <%= Math.max(p.used ? 2 : 0, p.percent) %>%"></div></div>
+                        <span class="text-xs whitespace-nowrap text-black/60 tabular-nums"><%= p.used %> <%= d.of %> <%= p.usable.toLocaleString(lang === 'is' ? 'is-IS' : 'en-GB') %></span>
+                    </div>
+                    <% } else { %>
+                    <span class="text-xs whitespace-nowrap text-black/60 tabular-nums"><%= p.used %> <%= d.addresses_count %></span>
+                    <% } %>
+                </td>
+            </tr>
+            <% } %>
+        </tbody>
+    </table>
+    <div class="h-3"></div>
+    <% } %>
+</div>
+
+<%- include('../partials/bottom') %>

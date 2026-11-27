@@ -2,6 +2,7 @@ import type { Dictionary } from "@/src/i18n/is";
 import { demo_mode } from "@/src/payments/store";
 import { format_amount, type Currency } from "@/src/payments/types";
 import { account_component } from "@/src/portal/account";
+import { dcim_component } from "@/src/portal/dcim";
 import { deploy_env } from "@/src/portal/auth/deploy-env";
 import { portal_auth } from "@/src/portal/auth/mtls";
 import { payments_component } from "@/src/portal/payments";
@@ -25,7 +26,7 @@ export const PORTAL_COMPONENTS: PortalComponent[] = [
     { key: "payments", icon: "card", path: "/greidslur" },
     { key: "invoices", icon: "invoice" },
     { key: "customers", icon: "users" },
-    { key: "operations", icon: "server" },
+    { key: "dcim", icon: "server", path: "/dcim" },
     { key: "account", icon: "user", path: "/adgangur" },
 ];
 
@@ -81,6 +82,7 @@ router.use(
 
 router.get("/", (req, res) => res.redirect(res.locals.url(`${PORTAL_ROOT}/greidslur`)));
 router.use("/greidslur", payments_component);
+router.use("/dcim", dcim_component);
 router.use("/adgangur", account_component);
 
 export const portal_router = router;

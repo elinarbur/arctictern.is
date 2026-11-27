@@ -114,4 +114,112 @@
             label.classList.remove("text-black/40");
         }
     });
+
+    // ---- DCIM: EUI-64 ---------------------------------------------------------------------------
+
+    /** RFC 5952 text form of eight 16-bit groups (same rules as src/dcim/ip.ts). */
+    const format_v6 = (groups) => {
+        let best = { start: -1, len: 0 };
+        for (let i = 0; i < 8; ) {
+            if (groups[i] !== 0) {
+                i++;
+                continue;
+            }
+            let j = i;
+            while (j < 8 && groups[j] === 0) j++;
+            if (j - i > best.len && j - i >= 2) best = { start: i, len: j - i };
+            i = j;
+        }
+        const hex = groups.map((g) => g.toString(16));
+        if (best.start < 0) return hex.join(":");
+        return `${hex.slice(0, best.start).join(":")}::${hex.slice(best.start + best.len).join(":")}`;
+    };
+
+    /** Modified EUI-64: the /64's first four hextets plus the MAC with the U/L bit flipped and ff:fe inserted. */
+    const eui64 = (net64, mac) => {
+        const hex = String(mac).toLowerCase().replace(/[:\-.\s]/g, "");
+        if (!net64 || !/^[0-9a-f]{12}$/.test(hex)) return null;
+        const b = hex.match(/../g).map((h) => parseInt(h, 16));
+        const iid = [b[0] ^ 0x02, b[1], b[2], 0xff, 0xfe, b[3], b[4], b[5]];
+        const groups = [...net64.split(":").map((h) => parseInt(h, 16)), ...[0, 2, 4, 6].map((i) => (iid[i] << 8) | iid[i + 1])];
+        return format_v6(groups);
+    };
+
+    // ---- DCIM: prefix page "add address" form ------------------------------------------------------
+
+    const refresh_address_form = (form) => {
+        const mode = form.querySelector('input[name="mode"]:checked')?.value ?? "manual";
+        for (const el of form.querySelectorAll("[data-show-mode]")) el.classList.toggle("hidden", el.dataset.showMode !== mode);
+
+        const vm = form.querySelector("[data-vm-select]");
+        form.querySelector("[data-quick-vm]")?.classList.toggle("hidden", vm?.value !== "__new__");
+
+        const mac = form.querySelector("[data-eui64-mac]");
+        const out = form.querySelector("[data-eui64-out]");
+        if (mac && out) {
+            const ip = eui64(mac.dataset.net64, mac.value);
+            out.textContent = ip ? `${out.dataset.becomes}: ${ip}` : "";
+        }
+    };
+
+    // ---- DCIM: allocator rows (new VM form, VM page) -------------------------------------------------
+
+    const refresh_alloc_row = (row) => {
+        const option = row.querySelector("[data-alloc-prefix]").selectedOptions[0];
+        const mode_select = row.querySelector("[data-alloc-mode]");
+        const net64 = option?.dataset.net64 || "";
+
+        // EUI-64 only for IPv6 /64s; fall back to "next free" if it was chosen for something else.
+        const eui_option = mode_select.querySelector('option[value="eui64"]');
+        eui_option.disabled = !net64;
+        if (!net64 && mode_select.value === "eui64") mode_select.value = "next";
+
+        const mode = mode_select.value;
+        const value = row.querySelector("[data-alloc-value]");
+        const label = row.querySelector("[data-alloc-value-label]");
+        row.querySelector("[data-alloc-value-wrap]").classList.toggle("hidden", mode === "next");
+        label.textContent = mode === "eui64" ? label.dataset.labelMac : label.dataset.labelAddress;
+        value.placeholder = mode === "eui64" ? value.dataset.placeholderMac : option?.dataset.next || "";
+
+        const preview = row.querySelector("[data-alloc-preview]");
+        let text = "";
+        if (option?.value && mode === "next") text = option.dataset.next ? `${preview.dataset.becomes}: ${option.dataset.next}` : preview.dataset.full;
+        if (mode === "eui64") {
+            const ip = eui64(net64, value.value);
+            if (ip) text = `${preview.dataset.becomes}: ${ip}`;
+        }
+        preview.textContent = text;
+    };
+
+    const refresh_dcim = (root = document) => {
+        root.querySelectorAll("[data-address-form]").forEach(refresh_address_form);
+        root.querySelectorAll("[data-alloc-row]").forEach(refresh_alloc_row);
+    };
+
+    for (const type of ["input", "change"]) {
+        document.addEventListener(type, (e) => {
+            const form = closest(e.target, "[data-address-form]");
+            if (form) refresh_address_form(form);
+            const row = closest(e.target, "[data-alloc-row]");
+            if (row) refresh_alloc_row(row);
+        });
+    }
+
+    document.addEventListener("click", (e) => {
+        const add = closest(e.target, "[data-alloc-add]");
+        if (add) {
+            const form = add.closest("[data-alloc-form]");
+            const row = form.querySelector("[data-alloc-template]").content.firstElementChild.cloneNode(true);
+            form.querySelector("[data-alloc-rows]").append(row);
+            refresh_alloc_row(row);
+            row.querySelector("[data-alloc-prefix]").focus();
+            return;
+        }
+        const remove = closest(e.target, "[data-alloc-remove]");
+        if (remove) remove.closest("[data-alloc-row]").remove();
+    });
+
+    // Initial state on load, and again after every hx-boost navigation.
+    document.addEventListener("DOMContentLoaded", () => refresh_dcim());
+    document.addEventListener("htmx:afterSettle", () => refresh_dcim());
 })();

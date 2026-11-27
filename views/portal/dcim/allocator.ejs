@@ -1,0 +1,65 @@
+<%#
+    One "add an address from a prefix" row. include('allocator', { row, prefix_options })
+    Fields repeat (alloc_prefix / alloc_mode / alloc_value), so a form can hold several rows; static/js/portal.js
+    shows the right input per method, the preview, and EUI-64. Also rendered inside a <template> for "add row".
+%>
+<%
+    const d = t.portal.dcim;
+    const a = d.alloc;
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const r = row || { prefix: "", mode: "next", value: "" };
+%>
+<div class="grid gap-3 bg-gray-50 p-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(11.5rem,1fr)_minmax(0,1.5fr)_auto] sm:items-start" data-alloc-row>
+    <label class="block">
+        <span class="mb-1.5 block text-xs text-black/50"><%= a.prefix %></span>
+        <span class="relative block">
+            <select name="alloc_prefix" class="<%= input %> appearance-none pr-9" data-alloc-prefix aria-invalid="<%= !!r.error %>">
+                <option value=""><%= a.choose_prefix %></option>
+                <% for (const p of prefix_options) { %>
+                <option
+                    value="<%= p.id %>"
+                    data-family="<%= p.family %>"
+                    data-next="<%= p.next || '' %>"
+                    data-net64="<%= p.net64 || '' %>"
+                    <%= r.prefix === p.id ? 'selected' : '' %>
+                ><%= p.label %></option>
+                <% } %>
+            </select>
+            <svg viewBox="0 0 20 20" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+        </span>
+    </label>
+
+    <label class="block">
+        <span class="mb-1.5 block text-xs text-black/50"><%= a.mode %></span>
+        <span class="relative block">
+            <select name="alloc_mode" class="<%= input %> appearance-none pr-9" data-alloc-mode>
+                <% for (const m of ['next', 'manual', 'eui64']) { %>
+                <option value="<%= m %>" <%= r.mode === m ? 'selected' : '' %>><%= a.modes[m] %></option>
+                <% } %>
+            </select>
+            <svg viewBox="0 0 20 20" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+        </span>
+    </label>
+
+    <div>
+        <label class="block" data-alloc-value-wrap>
+            <span class="mb-1.5 block text-xs text-black/50" data-alloc-value-label data-label-address="<%= a.address %>" data-label-mac="<%= a.mac %>"><%= r.mode === 'eui64' ? a.mac : a.address %></span>
+            <input
+                name="alloc_value"
+                value="<%= r.value %>"
+                class="<%= input %> font-mono"
+                autocomplete="off"
+                spellcheck="false"
+                data-alloc-value
+                data-placeholder-mac="<%= d.placeholders.mac %>"
+                aria-invalid="<%= !!r.error %>"
+            />
+        </label>
+        <p class="mt-1.5 text-xs text-black/50" data-alloc-preview data-becomes="<%= a.becomes %>" data-full="<%= a.full %>"></p>
+        <% if (r.error) { %><p class="mt-1 text-xs text-red-600"><%= r.error %></p><% } %>
+    </div>
+
+    <button type="button" class="mt-0 h-11 px-3 text-sm text-black/50 transition-colors duration-200 hover:bg-red-50 hover:text-red-800 sm:mt-[1.375rem]" data-alloc-remove>
+        <%= a.remove_row %>
+    </button>
+</div>

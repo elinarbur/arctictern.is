@@ -1,0 +1,47 @@
+<% const d = t.portal.dcim; const f = d.fields; %>
+<%- include('../partials/top', { page_title: d.nav.vms }) %>
+
+<div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="text-2xl font-semibold"><%= d.vms %></h1>
+    <a href="<%= url(component_base + '/velar/ny') %>" class="flex items-center gap-2 bg-black px-4 py-2.5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+        <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= d.new_vm %>
+    </a>
+</div>
+
+<div class="mt-6 overflow-x-auto bg-white">
+    <% if (!vms.length) { %>
+    <p class="p-6 text-sm text-black/50"><%= d.empty_vms %></p>
+    <% } else { %>
+    <table class="w-full text-left text-sm">
+        <thead class="text-xs text-black/50">
+            <tr>
+                <th class="px-6 pt-5 pb-2 font-medium"><%= f.name %></th>
+                <th class="px-3 pt-5 pb-2 font-medium"><%= f.status %></th>
+                <th class="hidden px-3 pt-5 pb-2 font-medium md:table-cell"><%= f.proxmox_node %></th>
+                <th class="hidden px-3 pt-5 pb-2 font-medium md:table-cell"><%= f.proxmox_vmid %></th>
+                <th class="px-6 pt-5 pb-2 font-medium"><%= d.addresses %></th>
+            </tr>
+        </thead>
+        <tbody class="align-top">
+            <% for (const v of vms) { %>
+            <tr class="relative transition-colors duration-200 hover:bg-yellow-50">
+                <td class="px-6 py-3">
+                    <a href="<%= url(component_base + '/velar/' + v.id) %>" class="font-medium after:absolute after:inset-0"><%= v.name %></a>
+                    <% if (v.description) { %><p class="max-w-xs truncate text-black/50"><%= v.description %></p><% } %>
+                </td>
+                <td class="px-3 py-3"><%- include('chip', { kind: 'vm', value: v.status }) %></td>
+                <td class="hidden px-3 py-3 text-black/70 md:table-cell"><%= v.proxmox_node || '' %></td>
+                <td class="hidden px-3 py-3 tabular-nums md:table-cell"><%= v.proxmox_vmid || '' %></td>
+                <td class="px-6 py-3">
+                    <% if (!v.addresses.length) { %><span class="text-black/30">–</span><% } %>
+                    <% for (const a of v.addresses) { %><span class="block font-mono text-[13px] break-all"><%= a.address %></span><% } %>
+                </td>
+            </tr>
+            <% } %>
+        </tbody>
+    </table>
+    <div class="h-3"></div>
+    <% } %>
+</div>
+
+<%- include('../partials/bottom') %>

@@ -123,3 +123,74 @@ model Attachment {
   @@index([payment_id])
   @@map("attachments")
 }
+
+// ---- DCIM ------------------------------------------------------------------------------------------
+
+/// An IP prefix (network), e.g. 10.20.1.0/24 or 2001:db8:1000:20::/64. Prefixes nest by containment.
+model Prefix {
+  id          String    @id @default(uuid())
+  /// Canonical CIDR with host bits cleared (see src/dcim/ip.ts).
+  prefix      String    @unique
+  description String?
+  vlan        Int?
+  /// Default gateway address inside the prefix, if any.
+  gateway     String?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  addresses IpAddress[]
+
+  @@map("prefixes")
+}
+
+enum IpAddressStatus {
+  ACTIVE
+  RESERVED
+  DHCP
+  DEPRECATED
+}
+
+/// One IP address, kept with the most specific prefix that contained it when it was created.
+model IpAddress {
+  id          String          @id @default(uuid())
+  /// Canonical address without a mask (RFC 5952 for IPv6). Unique: there are no VRFs.
+  address     String          @unique
+  prefix_id   String
+  prefix      Prefix          @relation(fields: [prefix_id], references: [id], onDelete: Cascade)
+  status      IpAddressStatus @default(ACTIVE)
+  dns_name    String?
+  description String?
+  /// The MAC the address was derived from (EUI-64), if it was.
+  mac_address String?
+  vm_id       String?
+  vm          VirtualMachine? @relation(fields: [vm_id], references: [id], onDelete: SetNull)
+  created_at  DateTime        @default(now())
+  updated_at  DateTime        @updatedAt
+
+  @@index([prefix_id])
+  @@index([vm_id])
+  @@map("ip_addresses")
+}
+
+enum VirtualMachineStatus {
+  RUNNING
+  STOPPED
+  PLANNED
+  DECOMMISSIONED
+}
+
+model VirtualMachine {
+  id           String               @id @default(uuid())
+  name         String               @unique
+  description  String?
+  /// Free text: Proxmox VM ID and node name.
+  proxmox_vmid String?
+  proxmox_node String?
+  status       VirtualMachineStatus @default(RUNNING)
+  created_at   DateTime             @default(now())
+  updated_at   DateTime             @updatedAt
+
+  addresses IpAddress[]
+
+  @@map("virtual_machines")
+}
