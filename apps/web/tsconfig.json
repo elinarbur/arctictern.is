@@ -1,0 +1,19 @@
+{
+    // Self-contained (not extending ../../tsconfig.base.json): the runtime image ships this file on its own, and
+    // tsconfig-paths reads it there to resolve the "@/" imports.
+    "compilerOptions": {
+        "target": "es2022",
+        "module": "commonjs",
+        "outDir": "./.build",
+        "strict": true,
+        "esModuleInterop": true,
+        "skipLibCheck": true,
+        "forceConsistentCasingInFileNames": true,
+        "baseUrl": ".",
+        "paths": {
+            "@/*": ["./*"]
+        }
+    },
+    "include": ["./**/*.ts"],
+    "exclude": ["node_modules", ".build"]
+}

@@ -1,0 +1,92 @@
+<% const s = t.portal.settings; const v = s.verifone; %>
+<%- include('../partials/top', { page_title: v.title }) %>
+
+<div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0">
+        <h1 class="text-2xl font-semibold"><%= v.title %></h1>
+        <p class="mt-1 max-w-2xl text-black/60"><%= v.intro %></p>
+    </div>
+    <a href="<%= url(settings_base + '/verifone/samningar/nyr') %>" class="flex shrink-0 items-center gap-2 bg-black px-4 py-2.5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+        <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= v.new_contract %>
+    </a>
+</div>
+
+<% if (!secrets_ok) { %><p class="mt-4 bg-red-50 px-4 py-3 text-sm text-red-900"><%= s.no_key %></p><% } %>
+
+<section class="mt-6 bg-white p-6">
+    <h2 class="text-lg font-semibold"><%= v.coverage %></h2>
+    <p class="mt-0.5 text-sm text-black/60"><%= v.coverage_hint %></p>
+    <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4 lg:grid-cols-7">
+        <% for (const row of coverage) { %>
+        <div>
+            <dt class="font-mono text-xs font-medium"><%= row.currency %></dt>
+            <dd class="mt-0.5 <%= row.contract ? '' : 'text-black/35' %>"><% if (row.contract) { %><a href="<%= url(settings_base + '/verifone/samningar/' + row.contract.id) %>" class="hover:underline"><%= row.contract.name %></a><% } else { %><%= v.no_card_payments %><% } %></dd>
+        </div>
+        <% } %>
+    </dl>
+</section>
+
+<section class="mt-4 bg-white">
+    <h2 class="px-6 pt-6 text-lg font-semibold"><%= v.contracts %></h2>
+    <% if (!contracts.length) { %>
+    <p class="px-6 pt-3 pb-6 text-sm text-black/50"><%= v.no_contracts %></p>
+    <% } else { %>
+    <ul class="mt-2 pb-3">
+        <% for (const c of contracts) { %>
+        <li class="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3 transition-colors duration-200 hover:bg-yellow-50">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="<%= url(settings_base + '/verifone/samningar/' + c.id) %>" class="font-medium after:absolute after:inset-0"><%= c.name %></a>
+                    <% for (const cur of c.currencies) { %><span class="bg-green-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-green-900"><%= cur %></span><% } %>
+                    <% if (!c.currencies.length) { %><span class="bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-black/50"><%= v.unused %></span><% } %>
+                </div>
+                <p class="text-xs text-black/50">
+                    <%= c.credential ? c.credential.name + ' · ' + environment_label(c.credential.api_base) : '–' %>
+                    · <span class="font-mono"><%= c.public_key_alias %></span>
+                </p>
+            </div>
+        </li>
+        <% } %>
+    </ul>
+    <% } %>
+</section>
+
+<section class="mt-4 bg-white">
+    <div class="flex items-center justify-between gap-4 px-6 pt-6">
+        <h2 class="text-lg font-semibold"><%= v.credentials %></h2>
+        <a href="<%= url(settings_base + '/verifone/audkenni/nyr') %>" class="flex items-center gap-1.5 text-sm font-medium text-black/60 hover:text-black">
+            <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= v.new_credential %>
+        </a>
+    </div>
+    <% if (!credentials.length) { %>
+    <p class="px-6 pt-3 pb-6 text-sm text-black/50"><%= v.no_credentials %></p>
+    <% } else { %>
+    <div class="relative mt-2 overflow-x-auto pb-3">
+        <table class="w-full text-left text-sm">
+            <thead class="text-xs text-black/50">
+                <tr>
+                    <th class="px-6 pt-2 pb-2 font-medium"><%= v.fields.name %></th>
+                    <th class="hidden px-3 pt-2 pb-2 font-medium md:table-cell"><%= v.fields.user_id %></th>
+                    <th class="hidden px-3 pt-2 pb-2 font-medium sm:table-cell"><%= v.fields.api_key %></th>
+                    <th class="px-6 pt-2 pb-2 font-medium"><%= v.used_by %></th>
+                </tr>
+            </thead>
+            <tbody>
+                <% for (const c of credentials) { %>
+                <tr class="relative transition-colors duration-200 hover:bg-yellow-50">
+                    <td class="px-6 py-3">
+                        <a href="<%= url(settings_base + '/verifone/audkenni/' + c.id) %>" class="font-medium after:absolute after:inset-0"><%= c.name %></a>
+                        <p class="text-xs text-black/50"><%= c.environment %></p>
+                    </td>
+                    <td class="hidden max-w-0 px-3 py-3 md:table-cell"><span class="block truncate font-mono text-[13px] text-black/70"><%= c.user_id %></span></td>
+                    <td class="hidden px-3 py-3 font-mono text-[13px] whitespace-nowrap text-black/70 sm:table-cell"><%= c.key_hint || '–' %></td>
+                    <td class="px-6 py-3 text-black/70"><%= c.contracts.map(k => k.name).join(', ') || '–' %></td>
+                </tr>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+    <% } %>
+</section>
+
+<%- include('../partials/bottom') %>

@@ -1,0 +1,508 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Currency {
+  ISK
+  EUR
+  USD
+  GBP
+  DKK
+  NOK
+  SEK
+}
+
+/// A "pay by link" request. The id is the public, unguessable part of the URL (/greida/<id>).
+model PaymentLink {
+  id          String    @id
+  title       String
+  description String?
+  /// Minor units of `currency` (ISK has none, so 12900 = 12.900 kr.)
+  amount      Int
+  currency    Currency  @default(ISK)
+  /// Shown to the payer and sent to Verifone as merchant_reference. Falls back to the link id.
+  reference   String?
+  /// Prefills the email field on the payment page.
+  email       String?
+  expires_at  DateTime?
+  paid_at     DateTime?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  payments    Payment[]
+  attachments Attachment[]
+
+  @@map("payment_links")
+}
+
+enum PaymentStatus {
+  /// Lookup done, waiting for the cardholder to complete a 3DS challenge.
+  CHALLENGE
+  /// 3DS passed, authorisation in flight. A row stuck here means we crashed mid-authorisation: check Verifone Central.
+  AUTHENTICATED
+  AUTHORIZED
+  /// 3DS did not authenticate the cardholder; nothing was sent for authorisation.
+  AUTHENTICATION_FAILED
+  /// Verifone/issuer declined the authorisation.
+  DECLINED
+  /// Something broke (network, unexpected response). See `error`.
+  FAILED
+}
+
+/// One attempt at paying something. A payable can have many failed attempts and (normally) one AUTHORIZED.
+model Payment {
+  id                 String        @id @default(uuid())
+  /// What was being paid: "link" (payment_link_id is set) or, later, "invoice".
+  payable_kind       String
+  payable_id         String
+  payment_link_id    String?
+  payment_link       PaymentLink?  @relation(fields: [payment_link_id], references: [id])
+
+  status             PaymentStatus
+  amount             Int
+  currency           Currency
+  merchant_reference String
+  email              String
+  /// Payer name + billing address as entered (needed for 3DS and the authorisation). Never card data.
+  customer           Json
+
+  /// sha256 of the encrypted card blob, so the card used after a challenge must be the one that was authenticated.
+  card_fingerprint   String
+  card_brand         String?
+
+  threeds_authentication_id String?
+  threeds_transaction_id    String?
+  /// The fields we got from 3DS lookup / validate (eci, cavv, pares_status, ...). No card data.
+  threeds_result     Json?
+
+  verifone_transaction_id String?
+  /// Verifone's transaction response, minus anything card-ish.
+  verifone_response  Json?
+  error              String?
+
+  attachments        Attachment[]
+
+  /// Set when payable_kind is "invoice".
+  invoice_id         String?
+  invoice            Invoice?      @relation(fields: [invoice_id], references: [id])
+
+  created_at         DateTime      @default(now())
+  updated_at         DateTime      @updatedAt
+
+  @@index([payable_kind, payable_id])
+  @@index([invoice_id])
+  @@map("payments")
+}
+
+enum AttachmentKind {
+  /// Uploaded with a payment link, e.g. the invoice being paid
+  INVOICE
+  /// Generated for a successful payment
+  RECEIPT
+  OTHER
+}
+
+/// A file kept with a payment link (invoice PDF) or a payment (receipt). Stored in the database; files are small.
+model Attachment {
+  id              String         @id @default(uuid())
+  kind            AttachmentKind
+  filename        String
+  content_type    String
+  size            Int
+  data            Bytes
+
+  payment_link_id String?
+  payment_link    PaymentLink?   @relation(fields: [payment_link_id], references: [id], onDelete: Cascade)
+  payment_id      String?
+  payment         Payment?       @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+
+  created_at      DateTime       @default(now())
+
+  @@index([payment_link_id])
+  @@index([payment_id])
+  @@map("attachments")
+}
+
+// ---- DCIM ------------------------------------------------------------------------------------------
+
+/// An IP prefix (network), e.g. 10.20.1.0/24 or 2001:db8:1000:20::/64. Prefixes nest by containment.
+model Prefix {
+  id          String    @id @default(uuid())
+  /// Canonical CIDR with host bits cleared (see apps/web/src/dcim/ip.ts).
+  prefix      String    @unique
+  description String?
+  vlan        Int?
+  /// Default gateway address inside the prefix, if any.
+  gateway     String?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  addresses IpAddress[]
+
+  @@map("prefixes")
+}
+
+enum IpAddressStatus {
+  ACTIVE
+  RESERVED
+  DHCP
+  DEPRECATED
+}
+
+/// One IP address, kept with the most specific prefix that contained it when it was created.
+model IpAddress {
+  id          String          @id @default(uuid())
+  /// Canonical address without a mask (RFC 5952 for IPv6). Unique: there are no VRFs.
+  address     String          @unique
+  prefix_id   String
+  prefix      Prefix          @relation(fields: [prefix_id], references: [id], onDelete: Cascade)
+  status      IpAddressStatus @default(ACTIVE)
+  dns_name    String?
+  description String?
+  /// The MAC the address was derived from (EUI-64), if it was.
+  mac_address String?
+  vm_id       String?
+  vm          VirtualMachine? @relation(fields: [vm_id], references: [id], onDelete: SetNull)
+  created_at  DateTime        @default(now())
+  updated_at  DateTime        @updatedAt
+
+  @@index([prefix_id])
+  @@index([vm_id])
+  @@map("ip_addresses")
+}
+
+enum VirtualMachineStatus {
+  RUNNING
+  STOPPED
+  PLANNED
+  DECOMMISSIONED
+}
+
+model VirtualMachine {
+  id           String               @id @default(uuid())
+  name         String               @unique
+  description  String?
+  /// Free text: Proxmox VM ID and node name.
+  proxmox_vmid String?
+  proxmox_node String?
+  status       VirtualMachineStatus @default(RUNNING)
+  created_at   DateTime             @default(now())
+  updated_at   DateTime             @updatedAt
+
+  addresses IpAddress[]
+
+  @@map("virtual_machines")
+}
+
+// ---- Webhook explorer ----------------------------------------------------------------------------
+
+/// A URL that records whatever is sent to it: /hook/<token>.
+model WebhookEndpoint {
+  id         String   @id @default(uuid())
+  /// The unguessable part of the public URL.
+  token      String   @unique
+  name       String?
+  created_at DateTime @default(now())
+  /// Turned off: the URL answers 410 and records nothing, but the endpoint and its requests stay viewable.
+  enabled    Boolean  @default(true)
+
+  /// What the URL answers with (see apps/web/src/webhooks/receiver.ts for what's added or refused).
+  response_status   Int    @default(200)
+  /// [[name, value], ...]
+  response_headers  Json   @default("[]")
+  response_body     String @default("OK\n")
+  response_delay_ms Int    @default(0)
+
+  requests WebhookRequest[]
+
+  @@map("webhook_endpoints")
+}
+
+/// One request received on a webhook URL, kept as close to what arrived as possible.
+model WebhookRequest {
+  id           String          @id @default(uuid())
+  endpoint_id  String
+  endpoint     WebhookEndpoint @relation(fields: [endpoint_id], references: [id], onDelete: Cascade)
+  method       String
+  /// Path and query string exactly as requested.
+  url          String
+  http_version String
+  /// [[name, value], ...] in the order and casing they arrived (duplicates kept).
+  headers      Json
+  body         Bytes
+  ip           String?
+  received_at  DateTime        @default(now())
+  /// The status the request was answered with.
+  response_status Int?
+
+  @@index([endpoint_id, received_at])
+  @@map("webhook_requests")
+}
+
+// ---- Customers -----------------------------------------------------------------------------------
+// Field names follow Payday's customer object where there is one (apidoc.payday.is), so pushing a customer there
+// is a straight mapping (apps/web/src/billing/payday.ts).
+
+/// A company or person we do business with. Customers nest: a subsidiary has its parent as `parent`.
+model Customer {
+  id                       String     @id @default(uuid())
+  /// Short number for people (shown as e.g. 1004). Ours; Payday numbers its customers separately.
+  number                   Int        @unique @default(autoincrement())
+  name                     String
+  /// Icelandic kennitala, 10 digits without the dash (Payday: ssn). Empty for foreign customers.
+  kennitala                String?    @unique
+  vat_number               String?
+  /// Where invoices are emailed.
+  email                    String?
+  phone                    String?
+  address                  String?
+  zip_code                 String?
+  city                     String?
+  /// ISO 3166 alpha-2.
+  country                  String     @default("IS")
+  /// Language of invoices and emails: "is" or "en".
+  language                 String     @default("is")
+
+  parent_id                String?
+  parent                   Customer?  @relation("Subsidiaries", fields: [parent_id], references: [id], onDelete: SetNull)
+  subsidiaries             Customer[] @relation("Subsidiaries")
+
+  /// Invoice defaults. Due date (gjalddagi) and final due date (eindagi) as days after the invoice date.
+  due_days                 Int        @default(0)
+  final_due_days           Int        @default(14)
+  currency                 Currency   @default(ISK)
+  /// Create a claim (krafa) in the customer's online bank for new invoices.
+  create_claim             Boolean    @default(false)
+  /// Send invoices as electronic (XML) invoices (Payday: sendElectronicInvoices).
+  send_electronic_invoices Boolean    @default(false)
+  /// Printed on the customer's invoices (Payday: invoiceNotes).
+  invoice_notes            String?
+  /// Internal only (Payday: comment).
+  notes                    String?
+
+  archived_at              DateTime?
+  payday_id                String?    @unique
+  payday_synced_at         DateTime?
+
+  created_at               DateTime   @default(now())
+  updated_at               DateTime   @updatedAt
+
+  contacts                 CustomerContact[]
+  invoices                 Invoice[]  @relation("InvoiceCustomer")
+  paid_invoices            Invoice[]  @relation("InvoicePayor")
+
+  @@index([parent_id])
+  @@map("customers")
+}
+
+/// A person at one or more customers.
+model Contact {
+  id         String   @id @default(uuid())
+  name       String
+  email      String?
+  phone      String?
+  /// Job title, e.g. "Fjármálastjóri".
+  title      String?
+  notes      String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  customers  CustomerContact[]
+
+  @@map("contacts")
+}
+
+/// A contact's connection to a customer, with their role there.
+model CustomerContact {
+  customer_id String
+  customer    Customer @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+  contact_id  String
+  contact     Contact  @relation(fields: [contact_id], references: [id], onDelete: Cascade)
+  /// e.g. "Bókhald", "Tæknilegur tengiliður".
+  role        String?
+  /// Gets a copy of the customer's invoices.
+  billing     Boolean  @default(false)
+  created_at  DateTime @default(now())
+
+  @@id([customer_id, contact_id])
+  @@index([contact_id])
+  @@map("customer_contacts")
+}
+
+// ---- Invoices (accounts receivable) ----------------------------------------------------------------
+// Drafted here, booked in Payday. Payday gives a booked invoice its number (one unbroken series); without a Payday
+// connection, invoices get a provisional local number instead (number_source = LOCAL).
+
+/// Same values as Payday's invoice status.
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  CREDIT
+  CANCELLED
+}
+
+enum InvoiceNumberSource {
+  PAYDAY
+  LOCAL
+}
+
+model Invoice {
+  id               String               @id @default(uuid())
+  number           Int?
+  number_source    InvoiceNumberSource?
+  status           InvoiceStatus        @default(DRAFT)
+
+  customer_id      String
+  customer         Customer             @relation("InvoiceCustomer", fields: [customer_id], references: [id], onDelete: Restrict)
+  /// Someone else paying, e.g. the parent company (Payday: payor). Null = the customer pays.
+  payor_id         String?
+  payor            Customer?            @relation("InvoicePayor", fields: [payor_id], references: [id], onDelete: SetNull)
+
+  /// Shown on the invoice (max 1024, as in Payday).
+  description      String?
+  /// The customer's reference, e.g. a purchase order number.
+  reference        String?
+  invoice_date     DateTime             @db.Date
+  /// Gjalddagi
+  due_date         DateTime             @db.Date
+  /// Eindagi
+  final_due_date   DateTime             @db.Date
+  currency         Currency             @default(ISK)
+  create_claim     Boolean              @default(false)
+  send_email       Boolean              @default(true)
+
+  /// Totals in minor units of `currency`, recalculated from the lines on every save.
+  amount_excl_vat  Int                  @default(0)
+  amount_vat       Int                  @default(0)
+  amount_incl_vat  Int                  @default(0)
+
+  issued_at        DateTime?
+  paid_date        DateTime?            @db.Date
+  /// How it was paid: "card" (through /greida/reikningur), or the name/Payday id of a payment type.
+  payment_method   String?
+  payday_payment_type_id String?
+  cancelled_date   DateTime?            @db.Date
+
+  /// Unguessable id for paying by card at /greida/reikningur/<pay_token>. Set when issued.
+  pay_token        String?              @unique
+
+  payday_id        String?              @unique
+  payday_synced_at DateTime?
+  /// A change (e.g. paid by card) that still has to be sent to Payday.
+  payday_pending   Boolean              @default(false)
+  payday_error     String?
+
+  created_at       DateTime             @default(now())
+  updated_at       DateTime             @updatedAt
+
+  lines            InvoiceLine[]
+  payments         Payment[]
+
+  @@unique([number_source, number])
+  @@index([customer_id])
+  @@index([payor_id])
+  @@index([status])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id               String  @id @default(uuid())
+  invoice_id       String
+  invoice          Invoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  position         Int
+  description      String
+  comment          String?
+  sku              String?
+  quantity         Decimal @db.Decimal(12, 3)
+  /// Minor units, excluding VAT (Payday: unitPriceExcludingVat).
+  unit_price       Int
+  vat_percent      Decimal @db.Decimal(5, 2)
+  discount_percent Decimal @default(0) @db.Decimal(5, 2)
+  /// quantity × unit price − discount, and the VAT on that; minor units.
+  amount_excl_vat  Int
+  amount_vat       Int
+
+  @@index([invoice_id])
+  @@map("invoice_lines")
+}
+
+// ---- Integration settings ----------------------------------------------------------------------------
+// Set in Bakvinnsla (Stillingar). Secrets are encrypted with SETTINGS_ENCRYPTION_KEY (apps/web/src/settings/secrets.ts)
+// and never shown again after saving.
+
+/// The Payday connection. A single row (id "payday").
+model PaydaySettings {
+  id                   String   @id @default("payday")
+  client_id            String
+  /// Encrypted.
+  client_secret        String
+  api_url              String   @default("https://api.payday.is")
+  /// Payday payment type that card payments on /greida/reikningur are recorded with.
+  card_payment_type_id String?
+  updated_at           DateTime @updatedAt
+  /// Name of the staff member who last saved it.
+  updated_by           String?
+
+  @@map("payday_settings")
+}
+
+/// A Verifone API user: user id + API key, for one Verifone environment.
+model VerifoneCredential {
+  id         String   @id @default(uuid())
+  name       String
+  user_id    String
+  /// Encrypted.
+  api_key    String
+  /// API base URL of the environment, e.g. https://emea.gsc.verifone.cloud (EMEA production).
+  api_base   String   @default("https://emea.gsc.verifone.cloud")
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  updated_by String?
+
+  contracts  VerifoneContract[]
+
+  @@map("verifone_credentials")
+}
+
+/// An acquiring setup: the contracts and keys card payments in its currencies go through, and the credential used to
+/// call Verifone.
+model VerifoneContract {
+  id                        String             @id @default(uuid())
+  name                      String
+  payment_provider_contract String
+  threeds_contract_id       String
+  /// Organisation (entity) UID in Verifone Central.
+  entity_id                 String
+  /// Needed for tokenisation only.
+  token_scope_id            String?
+  /// Secure Card Capture public key (goes to the browser) and its alias (goes in API requests).
+  public_key                String
+  public_key_alias          String
+  credential_id             String
+  credential                VerifoneCredential @relation(fields: [credential_id], references: [id], onDelete: Restrict)
+  /// The currencies card payments go through this contract for (ISK here, EUR on another, ...).
+  currencies                VerifoneContractCurrency[]
+  created_at                DateTime           @default(now())
+  updated_at                DateTime           @updatedAt
+  updated_by                String?
+
+  @@index([credential_id])
+  @@map("verifone_contracts")
+}
+
+/// Which contract takes card payments in a currency. The currency is the key, so each has at most one contract.
+model VerifoneContractCurrency {
+  currency    Currency         @id
+  contract_id String
+  contract    VerifoneContract @relation(fields: [contract_id], references: [id], onDelete: Cascade)
+
+  @@index([contract_id])
+  @@map("verifone_contract_currencies")
+}

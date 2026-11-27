@@ -1,0 +1,32 @@
+{
+    "name": "@arctictern/db",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Postgres schema, migrations and the shared Prisma client",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "files": [
+        "dist",
+        "prisma",
+        "prisma.config.ts",
+        "migrate.js"
+    ],
+    "scripts": {
+        "generate": "prisma generate",
+        "build": "prisma generate && tsc -p tsconfig.json",
+        "migrate": "prisma migrate dev",
+        "deploy": "prisma migrate deploy",
+        "studio": "prisma studio"
+    },
+    "dependencies": {
+        "@prisma/adapter-pg": "7.10.1",
+        "@prisma/client": "7.10.1",
+        "pg": "8.23.1",
+        "prisma": "7.10.1"
+    },
+    "devDependencies": {
+        "@types/node": "^24.19.2",
+        "@types/pg": "^8.23.1",
+        "typescript": "^5.9.3"
+    }
+}

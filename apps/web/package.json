@@ -1,0 +1,50 @@
+{
+    "name": "@arctictern/web",
+    "version": "1.0.0",
+    "private": true,
+    "description": "https://arctictern.is/ webbplats: the public site, payments (/greida), webhooks (/hook) and Bakvinnsla (/bakvinnsla)",
+    "files": [
+        ".build",
+        "views",
+        "static",
+        "webroot",
+        "users",
+        "tsconfig.json"
+    ],
+    "scripts": {
+        "start": "nodemon --watch src --watch ../../packages/db/dist --ext ts,js,json --exec \"ts-node -r tsconfig-paths/register\" src/server.ts",
+        "tw": "tailwindcss -i ./static/css/tw.css -o ./static/css/tw.min.css --watch",
+        "dev": "concurrently \"npm:start\" \"npm:tw\"",
+        "build": "tsc && copyfiles \"views/**/*\" \"static/**/*\" \"webroot/**/*\" \"users/**/*\" \".build\"",
+        "typecheck": "tsc --noEmit",
+        "serve": "TS_NODE_BASEURL=./.build node -r tsconfig-paths/register .build/src/server.js",
+        "serve-nt": "set TS_NODE_BASEURL=./.build && node -r tsconfig-paths/register .build/src/server.js",
+        "payment-link": "ts-node -r tsconfig-paths/register scripts/create-payment-link.ts",
+        "portal:cert": "ts-node -r tsconfig-paths/register scripts/portal-cert.ts"
+    },
+    "author": "Kría Elínarbur <kria.elinarbur@arctictern.is>",
+    "license": "UNLICENSED",
+    "dependencies": {
+        "@arctictern/db": "workspace:*",
+        "ejs": "^3.1.10",
+        "express": "^5.3.0",
+        "express-rate-limit": "^8.7.4",
+        "marked": "18.3.0",
+        "multer": "2.5.0",
+        "node-forge": "1.4.3",
+        "tsconfig-paths": "^4.2.0"
+    },
+    "devDependencies": {
+        "@tailwindcss/cli": "^4.3.5",
+        "@types/express": "^5.0.6",
+        "@types/multer": "2.3.0",
+        "@types/node": "^24.19.2",
+        "@types/node-forge": "1.3.14",
+        "concurrently": "^9.2.5",
+        "copyfiles": "^2.4.1",
+        "nodemon": "^3.1.14",
+        "tailwindcss": "^4.3.5",
+        "ts-node": "^10.9.2",
+        "typescript": "^5.9.3"
+    }
+}

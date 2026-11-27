@@ -1,11 +1,21 @@
+# Builds the website (apps/web). Build context is the repository root:  docker build -t arctictern-web .
+# Other apps get their own Dockerfile next to their code (e.g. apps/auth/Dockerfile), with the same root context.
+
 # ---- build stage: full toolchain, never shipped ----
 FROM node:26-trixie-slim AS build
-WORKDIR /app
+WORKDIR /repo
 RUN npm install -g pnpm@10.10.0
-COPY package.json pnpm-lock.yaml /app/
+# Manifests first, so dependency installs are cached until one of them changes
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json /repo/
+COPY apps/web/package.json /repo/apps/web/
+COPY apps/auth/package.json /repo/apps/auth/
+COPY packages/db/package.json /repo/packages/db/
 RUN pnpm install --frozen-lockfile
-COPY . /app
-RUN pnpm run build && pnpm prune --prod
+COPY . /repo
+# The web app and the workspace packages it depends on (@arctictern/db: prisma generate + tsc)
+RUN pnpm --filter "@arctictern/web..." build
+# A self-contained copy of the web app with only its production dependencies (workspace packages copied in)
+RUN pnpm --filter @arctictern/web deploy --legacy --prod /out
 
 # ---- runtime stage: what actually gets deployed and scanned ----
 FROM node:26-trixie-slim
@@ -22,19 +32,11 @@ ARG SOURCE_COMMIT
 ENV SOURCE_COMMIT=$SOURCE_COMMIT
 ENV NODE_ENV=production
 ENV TS_NODE_BASEURL=./.build
-COPY --from=build /app/package.json /app/tsconfig.json /app/
-COPY --from=build /app/node_modules /app/node_modules
-COPY --from=build /app/.build /app/.build
-# express.static / view lookup resolve relative to the working directory
-COPY --from=build /app/views /app/views
-COPY --from=build /app/static /app/static
-COPY --from=build /app/webroot /app/webroot
-COPY --from=build /app/users /app/users
-# Schema + migrations, applied on start (see CMD)
-COPY --from=build /app/prisma.config.ts /app/
-COPY --from=build /app/prisma /app/prisma
+# package.json, tsconfig.json, .build/, views/, static/, webroot/, users/ and node_modules/ (incl. @arctictern/db
+# with its prisma/ schema + migrations). express.static / view lookup resolve relative to the working directory.
+COPY --from=build /out /app
 USER node
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 CMD node -e "fetch('http://127.1.1.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 # Apply pending database migrations before starting, when a database is configured. A failed migration stops the
 # container rather than running new code against an old schema.
-CMD ["sh", "-c", "if [ -n \"$DATABASE_URL\" ]; then node node_modules/prisma/build/index.js migrate deploy || exit 1; fi; exec node -r tsconfig-paths/register .build/src/server.js"]
+CMD ["sh", "-c", "if [ -n \"$DATABASE_URL\" ]; then node node_modules/@arctictern/db/migrate.js || exit 1; fi; exec node -r tsconfig-paths/register .build/src/server.js"]

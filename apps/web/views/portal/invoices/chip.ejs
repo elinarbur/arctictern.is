@@ -1,0 +1,12 @@
+<%# Invoice status chip. include('../invoices/chip', { status }) where status is a display status (incl. OVERDUE). %>
+<%
+    const styles = {
+        DRAFT: "bg-gray-100 text-black/60",
+        SENT: "bg-yellow-300 text-black",
+        OVERDUE: "bg-red-100 text-red-900",
+        PAID: "bg-green-100 text-green-900",
+        CREDIT: "bg-gray-100 text-black/60",
+        CANCELLED: "bg-gray-100 text-black/40 line-through",
+    };
+%>
+<span class="inline-block px-2 py-0.5 text-xs font-medium whitespace-nowrap <%= styles[status] || 'bg-gray-100' %>"><%= t.portal.invoices.status[status] %></span>

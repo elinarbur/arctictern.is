@@ -1,0 +1,101 @@
+<% const s = t.portal.settings; const v = s.verifone; const f = v.fields; const title = editing ? editing.name : v.new_contract; %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const mono = input + " font-mono text-[13px]";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const msg = (k, hint) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : (hint ? `<p class="mt-1 text-xs text-black/50">${hint}</p>` : "");
+    const select_chevron = '<svg viewBox="0 0 20 20" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>';
+    const here = editing ? url(settings_base + '/verifone/samningar/' + editing.id) : null;
+    const field = (k, opts = {}) => `
+        <div class="${opts.cls || ''}">
+            <label for="${k}" class="${label}">${f[k]}</label>
+            <input id="${k}" name="${k}" value="${(values[k] || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" class="${opts.plain ? input : mono}" placeholder="${opts.placeholder || ''}" aria-invalid="${!!errors[k]}" spellcheck="false" autocomplete="off" />
+            ${msg(k, v.hints[k])}
+        </div>`;
+%>
+<%- include('../partials/top', { page_title: title }) %>
+
+<a href="<%= url(settings_base + '/verifone') %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= v.title %>
+</a>
+
+<div class="mt-3 flex max-w-4xl flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-wrap items-center gap-3">
+        <h1 class="text-2xl font-semibold"><%= title %></h1>
+        <% if (editing) { for (const cur of editing.currencies) { %><span class="bg-green-100 px-2 py-0.5 font-mono text-xs font-medium text-green-900"><%= cur %></span><% } } %>
+    </div>
+    <% if (editing) { %>
+    <div class="flex flex-wrap gap-2">
+        <form method="post" action="<%= here + '/profa' %>">
+            <button type="submit" class="h-10 bg-white px-4 text-sm font-medium transition-colors duration-200 hover:bg-gray-200" title="<%= v.test_hint %>"><%= s.actions.test %></button>
+        </form>
+        <form method="post" action="<%= here + '/eyda' %>" hx-confirm="<%= editing.currencies.length ? v.confirm_delete_used.replace('{currencies}', editing.currencies.join(', ')) : v.confirm_delete_contract %>">
+            <button type="submit" class="h-10 bg-white px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= s.actions.delete %></button>
+        </form>
+    </div>
+    <% } %>
+</div>
+
+<% if (test) { %>
+<p class="mt-4 max-w-4xl px-4 py-3 text-sm <%= test.ok ? 'bg-green-100 text-green-900' : 'bg-red-50 text-red-900' %>" role="status"><%= test.message %></p>
+<% } %>
+<% if (!secrets_ok) { %><p class="mt-4 max-w-4xl bg-red-50 px-4 py-3 text-sm text-red-900"><%= s.no_key %></p><% } %>
+
+<form method="post" action="<%= editing ? here : url(settings_base + '/verifone/samningar') %>" class="mt-6 max-w-4xl bg-white p-6 sm:p-8" novalidate autocomplete="off">
+    <% if (save_error) { %><p class="mb-5 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert"><%= save_error %></p><% } %>
+    <div class="space-y-5">
+        <%- field('name', { plain: true, placeholder: v.placeholders.contract_name }) %>
+        <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <%- field('payment_provider_contract', { placeholder: v.placeholders.uuid }) %>
+            <%- field('threeds_contract_id', { placeholder: v.placeholders.uuid }) %>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <%- field('entity_id', { placeholder: v.placeholders.uuid }) %>
+            <%- field('token_scope_id', { placeholder: v.placeholders.uuid }) %>
+        </div>
+        <div>
+            <label for="public_key" class="<%= label %>"><%= f.public_key %></label>
+            <textarea id="public_key" name="public_key" rows="4" spellcheck="false" class="block w-full bg-gray-100 p-3 font-mono text-xs leading-5 break-all transition-colors duration-200 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50" aria-invalid="<%= !!errors.public_key %>"><%= values.public_key %></textarea>
+            <%- msg('public_key', v.hints.public_key) %>
+        </div>
+        <%- field('public_key_alias', { cls: 'sm:w-1/2 sm:pr-2' }) %>
+    </div>
+
+    <h2 class="mt-8 text-sm font-semibold"><%= f.currencies %></h2>
+    <p class="mt-0.5 text-xs text-black/50"><%= v.hints.currencies %></p>
+    <div class="mt-3 flex flex-wrap gap-2">
+        <% for (const cur of currencies) { const on = values.currencies.includes(cur); %>
+        <label class="flex cursor-pointer items-center gap-2 bg-gray-100 px-3 py-2 text-sm transition-colors duration-200 hover:bg-gray-200 has-[:checked]:bg-black has-[:checked]:text-gray-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-black">
+            <input type="checkbox" name="currencies" value="<%= cur %>" class="sr-only" <%= on ? 'checked' : '' %> />
+            <span class="font-mono font-medium"><%= cur %></span>
+            <% if (taken[cur]) { %><span class="text-xs opacity-60"><%= taken[cur] %></span><% } %>
+        </label>
+        <% } %>
+    </div>
+    <% if (Object.keys(taken).length) { %><p class="mt-2 text-xs text-black/50"><%= v.hints.currency_move %></p><% } %>
+
+    <h2 class="mt-8 text-sm font-semibold"><%= f.credential %></h2>
+    <div class="mt-3 sm:w-1/2 sm:pr-2">
+        <span class="relative block">
+            <select id="credential_id" name="credential_id" class="<%= input %> appearance-none pr-9" aria-invalid="<%= !!errors.credential_id %>" aria-label="<%= f.credential %>">
+                <% for (const c of credentials) { %><option value="<%= c.id %>" <%= values.credential_id === c.id ? 'selected' : '' %>><%= c.name %> · <%= c.environment %></option><% } %>
+                <option value="__new__" <%= values.credential_id === '__new__' ? 'selected' : '' %>><%= v.new_credential_option %></option>
+            </select>
+            <%- select_chevron %>
+        </span>
+        <%- msg('credential_id', v.hints.credential) %>
+    </div>
+    <div class="mt-4 bg-gray-50 p-5" data-show-if="credential_id=__new__">
+        <h3 class="text-sm font-semibold"><%= v.quick_credential %></h3>
+        <p class="mt-0.5 mb-4 text-xs text-black/50"><%= v.quick_credential_hint %></p>
+        <%- include('credential-fields', { values: credential_values, errors, prefix: 'credential_', key_hint: null, environments }) %>
+    </div>
+
+    <% if (editing) { %><p class="mt-6 text-xs text-black/50"><%= s.updated %> <%= datetime(editing.updated_at) %><% if (editing.updated_by) { %> <%= s.by %> <%= editing.updated_by %><% } %></p><% } %>
+    <div class="mt-8 flex items-center gap-4">
+        <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= editing ? s.actions.save : s.actions.create %></button>
+        <a href="<%= url(settings_base + '/verifone') %>" class="text-sm text-black/60 hover:text-black"><%= s.actions.cancel %></a>
+    </div>
+</form>
+
+<%- include('../partials/bottom') %>

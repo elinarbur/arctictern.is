@@ -1,0 +1,221 @@
+<% const iv = t.portal.invoices; const f = iv.fields; const here = url(invoices_base + '/' + invoice.id); const number = invoice_number(invoice); %>
+<%
+    const locale = lang === 'is' ? 'is-IS' : 'en-GB';
+    const qty = (n) => Number(n).toLocaleString(locale, { maximumFractionDigits: 3 });
+    const pct = (n) => Number(n).toLocaleString(locale, { maximumFractionDigits: 2 }) + '%';
+    const m = (amount) => money({ amount, currency: invoice.currency });
+    const input = "block h-10 w-full bg-white px-3 text-sm transition-colors duration-200 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none";
+    const select_chevron = '<svg viewBox="0 0 20 20" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>';
+    const btn = "flex h-10 items-center gap-2 bg-white px-4 text-sm font-medium transition-colors duration-200 hover:bg-gray-200";
+    const title = number ? iv.invoice + ' ' + number : iv.draft;
+    const kt = (k) => k && k.length === 10 ? k.slice(0, 6) + '-' + k.slice(6) : '';
+    const region = new Intl.DisplayNames([lang === 'is' ? 'is' : 'en'], { type: 'region' });
+%>
+<%- include('../partials/top', { page_title: title }) %>
+
+<a href="<%= url(invoices_base) %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= iv.title %>
+</a>
+
+<div class="mt-3 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-wrap items-center gap-3">
+        <h1 class="text-2xl font-semibold tabular-nums"><%= title %></h1>
+        <%- include('chip', { status }) %>
+    </div>
+    <div class="flex flex-wrap gap-2">
+        <% if (invoice.status === 'DRAFT') { %>
+        <form method="post" action="<%= here + '/gefa-ut' %>" hx-confirm="<%= iv.confirm.issue %>">
+            <button type="submit" class="flex h-10 items-center bg-black px-4 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= iv.actions.issue %></button>
+        </form>
+        <a href="<%= here + '/breyta' %>" class="<%= btn %>"><%= iv.actions.edit %></a>
+        <form method="post" action="<%= here + '/eyda' %>" hx-confirm="<%= iv.confirm.delete %>">
+            <button type="submit" class="h-10 bg-white px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= iv.actions.delete %></button>
+        </form>
+        <% } %>
+        <% if (invoice.payday_id && payday_configured) { %>
+        <a href="<%= here + '/pdf' %>" class="<%= btn %>" target="_blank" rel="noopener"><%- include('../partials/icon', { name: 'download', cls: 'size-4' }) %> <%= iv.actions.pdf %></a>
+        <% } %>
+        <a href="<%= url(invoices_base + '/nyr') %>?afrit=<%= invoice.id %>" class="<%= btn %>"><%- include('../partials/icon', { name: 'copy', cls: 'size-4' }) %> <%= iv.actions.copy %></a>
+        <% if (invoice.status === 'SENT') { %>
+        <form method="post" action="<%= here + '/ogilda' %>" hx-confirm="<%= iv.confirm.cancel %>">
+            <button type="submit" class="h-10 bg-white px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= iv.actions.cancel_invoice %></button>
+        </form>
+        <% } %>
+    </div>
+</div>
+
+<% if (action_error) { %>
+<p class="mt-4 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert"><%= action_error %></p>
+<% } %>
+<% if (invoice.status === 'DRAFT') { %>
+<p class="mt-4 bg-white px-4 py-3 text-sm text-black/70"><%= payday_configured ? iv.issue_hint.payday : iv.issue_hint.local %></p>
+<% } %>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <section class="min-w-0 bg-white p-6 sm:p-8">
+        <div class="grid gap-6 sm:grid-cols-2">
+            <div class="text-sm">
+                <p class="text-xs text-black/50"><%= iv.info.bill_to %></p>
+                <% if (customer) { %>
+                <a href="<%= url(customers_base + '/' + customer.id) %>" class="mt-1 block font-semibold"><%= customer.name %></a>
+                <% if (customer.kennitala) { %><p class="tabular-nums text-black/70"><%= kt(customer.kennitala) %></p><% } %>
+                <% if (customer.address) { %><p class="text-black/70"><%= customer.address %></p><% } %>
+                <% if (customer.zip_code || customer.city) { %><p class="text-black/70"><%= [customer.zip_code, customer.city].filter(Boolean).join(' ') %></p><% } %>
+                <% if (customer.country !== 'IS') { %><p class="text-black/70"><%= region.of(customer.country) %></p><% } %>
+                <% if (customer.vat_number) { %><p class="text-black/50"><%= t.portal.customers.fields.vat_number %> <%= customer.vat_number %></p><% } %>
+                <% } %>
+                <% if (payor) { %>
+                <p class="mt-4 text-xs text-black/50"><%= iv.info.paid_by %></p>
+                <a href="<%= url(customers_base + '/' + payor.id) %>" class="mt-1 block font-medium"><%= payor.name %></a>
+                <% if (payor.kennitala) { %><p class="tabular-nums text-black/70"><%= kt(payor.kennitala) %></p><% } %>
+                <% } %>
+            </div>
+            <dl class="grid grid-cols-2 content-start gap-x-6 gap-y-3 text-sm">
+                <div><dt class="text-xs text-black/50"><%= iv.info.number %></dt><dd class="mt-0.5 tabular-nums"><%= number || '–' %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.invoice_date %></dt><dd class="mt-0.5"><%= date(invoice.invoice_date) %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.due_date %></dt><dd class="mt-0.5"><%= date(invoice.due_date) %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.final_due_date %></dt><dd class="mt-0.5 <%= status === 'OVERDUE' ? 'font-medium text-red-800' : '' %>"><%= date(invoice.final_due_date) %></dd></div>
+                <% if (invoice.reference) { %><div><dt class="text-xs text-black/50"><%= f.reference %></dt><dd class="mt-0.5"><%= invoice.reference %></dd></div><% } %>
+                <div><dt class="text-xs text-black/50"><%= f.currency %></dt><dd class="mt-0.5"><%= invoice.currency %></dd></div>
+            </dl>
+        </div>
+
+        <% if (invoice.description) { %><p class="mt-6 font-medium"><%= invoice.description %></p><% } %>
+
+        <div class="relative -mx-6 mt-6 overflow-x-auto sm:-mx-8">
+            <table class="w-full text-left text-sm">
+                <thead class="text-xs text-black/50">
+                    <tr>
+                        <th class="py-2 pr-3 pl-6 font-medium sm:pl-8"><%= f.line_description %></th>
+                        <th class="px-3 py-2 text-right font-medium"><%= f.quantity %></th>
+                        <th class="px-3 py-2 text-right font-medium whitespace-nowrap"><%= f.unit_price %></th>
+                        <th class="hidden px-3 py-2 text-right font-medium sm:table-cell"><%= f.vat %></th>
+                        <th class="py-2 pr-6 pl-3 text-right font-medium sm:pr-8"><%= f.amount %></th>
+                    </tr>
+                </thead>
+                <tbody class="align-top">
+                    <% for (const l of invoice.lines) { %>
+                    <tr class="bg-gray-50/0 even:bg-gray-50">
+                        <td class="py-2.5 pr-3 pl-6 sm:pl-8">
+                            <span class="block min-w-40"><%= l.description %></span>
+                            <% if (l.comment) { %><span class="block text-xs text-black/50"><%= l.comment %></span><% } %>
+                            <% if (l.sku || l.discount_percent) { %>
+                            <span class="block text-xs text-black/40"><%= [l.sku, l.discount_percent ? f.discount.replace(' %', '') + ' ' + pct(l.discount_percent) : null].filter(Boolean).join(' · ') %></span>
+                            <% } %>
+                            <span class="block text-xs text-black/40 sm:hidden"><%= f.vat %> <%= pct(l.vat_percent) %></span>
+                        </td>
+                        <td class="px-3 py-2.5 text-right tabular-nums"><%= qty(l.quantity) %></td>
+                        <td class="px-3 py-2.5 text-right whitespace-nowrap tabular-nums"><%= m(l.unit_price) %></td>
+                        <td class="hidden px-3 py-2.5 text-right tabular-nums sm:table-cell"><%= pct(l.vat_percent) %></td>
+                        <td class="py-2.5 pr-6 pl-3 text-right whitespace-nowrap tabular-nums sm:pr-8"><%= m(l.amount_excl_vat) %></td>
+                    </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+
+        <dl class="mt-4 ml-auto max-w-xs space-y-1.5 text-sm">
+            <div class="flex justify-between gap-6"><dt class="text-black/60"><%= f.subtotal %></dt><dd class="tabular-nums"><%= m(invoice.amount_excl_vat) %></dd></div>
+            <% for (const v of vat) { if (!v.rate) continue; %>
+            <div class="flex justify-between gap-6"><dt class="text-black/60"><%= f.vat_at %> <%= pct(v.rate) %> <span class="text-xs text-black/40">(<%= m(v.base) %>)</span></dt><dd class="tabular-nums"><%= m(v.vat) %></dd></div>
+            <% } %>
+            <div class="flex justify-between gap-6 pt-2 text-base font-semibold"><dt><%= f.total %></dt><dd class="tabular-nums"><%= m(invoice.amount_incl_vat) %></dd></div>
+        </dl>
+    </section>
+
+    <aside class="min-w-0 space-y-4">
+        <section class="bg-white p-6">
+            <dl class="space-y-3 text-sm">
+                <% if (invoice.issued_at) { %><div><dt class="text-xs text-black/50"><%= iv.info.issued %></dt><dd class="mt-0.5"><%= date(invoice.issued_at) %></dd></div><% } else { %>
+                <div><dt class="text-xs text-black/50"><%= iv.info.created %></dt><dd class="mt-0.5"><%= date(invoice.created_at) %></dd></div><% } %>
+                <% if (invoice.paid_date) { %>
+                <div><dt class="text-xs text-black/50"><%= iv.info.paid %></dt><dd class="mt-0.5"><%= date(invoice.paid_date) %></dd></div>
+                <% if (invoice.payment_method) { %><div><dt class="text-xs text-black/50"><%= iv.paid.method %></dt><dd class="mt-0.5"><%= invoice.payment_method === 'card' ? iv.paid.card : invoice.payment_method %></dd></div><% } %>
+                <% } %>
+                <% if (invoice.cancelled_date) { %><div><dt class="text-xs text-black/50"><%= iv.info.cancelled %></dt><dd class="mt-0.5"><%= date(invoice.cancelled_date) %></dd></div><% } %>
+                <div><dt class="text-xs text-black/50"><%= f.create_claim %></dt><dd class="mt-0.5"><%= invoice.create_claim ? t.portal.customers.yes : t.portal.customers.no %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.send_email %></dt><dd class="mt-0.5"><%= invoice.send_email ? t.portal.customers.yes : t.portal.customers.no %></dd></div>
+            </dl>
+        </section>
+
+        <% if (invoice.status === 'SENT') { %>
+        <form method="post" action="<%= here + '/greitt' %>" class="bg-white p-6">
+            <h2 class="text-sm font-semibold"><%= iv.paid.title %></h2>
+            <label class="mt-3 block">
+                <span class="mb-1.5 block text-xs text-black/50"><%= iv.paid.date %></span>
+                <input type="date" name="paid_date" value="<%= iso_date(new Date()) %>" class="<%= input %> bg-gray-100" required />
+            </label>
+            <label class="mt-3 block">
+                <span class="mb-1.5 block text-xs text-black/50"><%= iv.paid.method %></span>
+                <span class="relative block">
+                    <select name="method" class="<%= input %> appearance-none bg-gray-100 pr-9" required>
+                        <option value=""><%= iv.paid.choose %></option>
+                        <% if (invoice.payday_id) { %>
+                        <% for (const pt of payday_types) { %><option value="payday:<%= pt.id %>"><%= pt.title %></option><% } %>
+                        <% } else { %>
+                        <% for (const k of local_methods) { %><option value="<%= k %>"><%= iv.paid.methods[k] %></option><% } %>
+                        <% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+                <% if (types_error) { %><p class="mt-1 text-xs text-red-600"><%= types_error %></p><% } %>
+            </label>
+            <button type="submit" class="mt-4 h-10 w-full bg-black px-4 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= iv.paid.submit %></button>
+        </form>
+        <% } %>
+
+        <% if (pay_link && invoice.status === 'SENT') { %>
+        <section class="bg-white p-6">
+            <h2 class="text-sm font-semibold"><%= iv.pay_link.title %></h2>
+            <p class="mt-1 text-xs text-black/50"><%= iv.pay_link.hint %></p>
+            <% if (!card_contract) { %><div class="mt-3"><%- include('../settings/no-contract', { currency: invoice.currency }) %></div><% } %>
+            <div class="mt-3 flex">
+                <input readonly value="<%= pay_link %>" class="h-10 min-w-0 flex-1 bg-gray-100 px-3 font-mono text-xs focus:outline-none" onfocus="this.select()" />
+                <button type="button" class="flex h-10 shrink-0 items-center gap-1.5 bg-gray-200 px-3 text-xs font-medium transition-colors duration-200 hover:bg-gray-300" data-copy="<%= pay_link %>" data-copied="<%= iv.actions.copied %>">
+                    <%- include('../partials/icon', { name: 'copy', cls: 'size-3.5' }) %> <span data-copy-label><%= iv.actions.copy_link %></span>
+                </button>
+            </div>
+            <a href="<%= pay_link %>" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1 text-xs text-black/60 hover:text-black"><%- include('../partials/icon', { name: 'external', cls: 'size-3.5' }) %> <%= iv.pay_link.title %></a>
+        </section>
+        <% } %>
+
+        <% if (invoice.status !== 'DRAFT') { %>
+        <section class="bg-white p-6 text-sm">
+            <h2 class="font-semibold"><%= iv.payday.title %></h2>
+            <% if (invoice.number_source === 'LOCAL') { %>
+            <p class="mt-1 text-black/60"><%= iv.provisional %></p>
+            <% } else if (invoice.payday_id) { %>
+            <p class="mt-1 text-black/60"><%= iv.payday.booked %><% if (invoice.payday_synced_at) { %> · <%= iv.payday.synced %> <%= datetime(invoice.payday_synced_at) %><% } %></p>
+            <% } else { %>
+            <p class="mt-1 text-black/60"><%= iv.payday.not_booked %></p>
+            <% } %>
+            <% if (invoice.payday_pending) { %>
+            <p class="mt-3 bg-yellow-100 px-3 py-2 text-black/80"><%= iv.payday.pending %></p>
+            <form method="post" action="<%= here + '/payday' %>" class="mt-2">
+                <button type="submit" class="h-9 bg-black px-3 text-xs font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= iv.actions.sync %></button>
+            </form>
+            <% } %>
+            <% if (invoice.payday_error) { %><p class="mt-3 text-xs text-red-700"><%= iv.payday.error %>: <%= invoice.payday_error %></p><% } %>
+        </section>
+        <% } %>
+
+        <% if (payments.length) { %>
+        <section class="bg-white p-6 text-sm">
+            <h2 class="font-semibold"><%= iv.payments %></h2>
+            <ul class="mt-2 space-y-2">
+                <% for (const p of payments) { %>
+                <li class="flex items-center justify-between gap-3">
+                    <span class="min-w-0">
+                        <span class="block truncate"><%= p.email %></span>
+                        <span class="block text-xs text-black/50"><%= datetime(p.created_at) %><%= p.card_brand ? ' · ' + p.card_brand : '' %></span>
+                    </span>
+                    <%- include('../partials/status', { kind: 'payment', value: p.status }) %>
+                </li>
+                <% } %>
+            </ul>
+        </section>
+        <% } %>
+    </aside>
+</div>
+
+<%- include('../partials/bottom') %>

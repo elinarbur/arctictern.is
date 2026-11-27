@@ -1,0 +1,6 @@
+<%# Shown where a card payment page is offered but no Verifone contract takes the currency. include('../settings/no-contract', { currency }) %>
+<% const nc = t.portal.settings.verifone; %>
+<p class="bg-yellow-100 px-4 py-3 text-sm text-black/80">
+    <%= nc.no_contract_for.replace('{currency}', currency) %>
+    <a href="<%= url(portal_root + '/stillingar/verifone') %>" class="font-medium underline underline-offset-2"><%= t.portal.sections.settings %></a>
+</p>

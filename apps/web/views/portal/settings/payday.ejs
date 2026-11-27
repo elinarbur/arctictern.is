@@ -1,0 +1,83 @@
+<% const s = t.portal.settings; const p = s.payday; const f = p.fields; %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const err = (k) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : "";
+    const select_chevron = '<svg viewBox="0 0 20 20" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>';
+    const state = !config ? 'not_connected' : connection_error ? 'error' : 'connected';
+    const dot = { connected: 'bg-green-500', error: 'bg-red-500', not_connected: 'bg-gray-300' }[state];
+%>
+<%- include('../partials/top', { page_title: p.title }) %>
+
+<h1 class="text-2xl font-semibold"><%= p.title %></h1>
+<p class="mt-1 max-w-2xl text-black/60"><%= p.intro %></p>
+
+<% if (!secrets_ok) { %><p class="mt-4 max-w-3xl bg-red-50 px-4 py-3 text-sm text-red-900"><%= s.no_key %></p><% } %>
+
+<section class="mt-6 max-w-3xl bg-white p-6 sm:p-8">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <span class="size-2.5 <%= dot %>"></span>
+            <span class="font-semibold"><%= p.status[state] %></span>
+            <% if (company && company.name) { %><span class="text-sm text-black/60">· <%= company.name %><% if (company.ssn) { %> (<%= company.ssn %>)<% } %></span><% } %>
+        </div>
+        <% if (saved) { %>
+        <form method="post" action="<%= url(settings_base + '/payday/aftengja') %>" hx-confirm="<%= p.confirm_disconnect %>">
+            <button type="submit" class="h-9 bg-gray-100 px-3 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= s.actions.disconnect %></button>
+        </form>
+        <% } %>
+    </div>
+    <% if (connection_error) { %><p class="mt-3 bg-red-50 px-4 py-3 text-sm text-red-900"><%= connection_error %></p><% } %>
+    <% if (saved) { %><p class="mt-3 text-xs text-black/50"><%= s.updated %> <%= datetime(saved.updated_at) %><% if (saved.updated_by) { %> <%= s.by %> <%= saved.updated_by %><% } %></p><% } %>
+</section>
+
+<form method="post" action="<%= url(settings_base + '/payday') %>" class="mt-4 max-w-3xl bg-white p-6 sm:p-8" novalidate autocomplete="off">
+    <% if (save_error) { %><p class="mb-5 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert"><%= save_error %></p><% } %>
+    <% if (secret_broken) { %><p class="mb-5 bg-yellow-100 px-4 py-3 text-sm text-black/80"><%= s.bad_key %></p><% } %>
+    <div class="space-y-5">
+        <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <div>
+                <label for="client_id" class="<%= label %>"><%= f.client_id %></label>
+                <input id="client_id" name="client_id" value="<%= values.client_id %>" class="<%= input %> font-mono text-[13px]" aria-invalid="<%= !!errors.client_id %>" spellcheck="false" />
+                <%- err('client_id') %>
+            </div>
+            <div>
+                <label for="client_secret" class="<%= label %>"><%= f.client_secret %></label>
+                <input id="client_secret" name="client_secret" type="password" class="<%= input %> font-mono text-[13px]" placeholder="<%= secret_hint ? s.secret_saved + ' ' + secret_hint : '' %>" aria-invalid="<%= !!errors.client_secret %>" autocomplete="new-password" />
+                <% if (errors.client_secret) { %><%- err('client_secret') %><% } else if (secret_hint) { %><p class="mt-1 text-xs text-black/50"><%= s.secret_keep %></p><% } %>
+            </div>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <div>
+                <label for="api_url" class="<%= label %>"><%= f.api_url %></label>
+                <span class="relative block">
+                    <select id="api_url" name="api_url" class="<%= input %> appearance-none pr-9">
+                        <% for (const [k, u] of Object.entries(urls)) { %><option value="<%= u %>" <%= values.api_url === u ? 'selected' : '' %>><%= p.environments[k] %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+            </div>
+            <div>
+                <label for="card_payment_type_id" class="<%= label %>"><%= f.card_payment_type %></label>
+                <% if (types.length) { %>
+                <span class="relative block">
+                    <select id="card_payment_type_id" name="card_payment_type_id" class="<%= input %> appearance-none pr-9">
+                        <option value=""><%= p.card_type_none %></option>
+                        <% for (const pt of types) { %><option value="<%= pt.id %>" <%= values.card_payment_type_id === pt.id ? 'selected' : '' %>><%= pt.title %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+                <p class="mt-1 text-xs text-black/50"><%= p.card_type_hint %></p>
+                <% } else { %>
+                <input type="hidden" name="card_payment_type_id" value="<%= values.card_payment_type_id %>" />
+                <p class="flex h-11 items-center bg-gray-50 px-3 text-sm text-black/50"><%= p.card_type_after %></p>
+                <% } %>
+            </div>
+        </div>
+    </div>
+    <div class="mt-8">
+        <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85 disabled:opacity-40" <%= secrets_ok ? '' : 'disabled' %>><%= s.actions.save %></button>
+    </div>
+</form>
+
+<%- include('../partials/bottom') %>

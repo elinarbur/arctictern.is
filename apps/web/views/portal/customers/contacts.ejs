@@ -1,0 +1,56 @@
+<% const c = t.portal.customers; const k = c.contacts; %>
+<%- include('../partials/top', { page_title: k.title }) %>
+
+<div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="text-2xl font-semibold"><%= k.title %></h1>
+    <a href="<%= url(customers_base + '/tengilidir/nyr') %>" class="flex items-center gap-2 bg-black px-4 py-2.5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+        <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= k.new %>
+    </a>
+</div>
+
+<form method="get" action="<%= url(customers_base + '/tengilidir') %>" class="mt-6">
+    <label class="relative block w-full sm:w-96">
+        <span class="sr-only"><%= k.search %></span>
+        <%- include('../partials/icon', { name: 'search', cls: 'pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-black/40' }) %>
+        <input type="search" name="q" value="<%= q %>" placeholder="<%= k.search %>" class="block h-11 w-full bg-white pr-3 pl-9 text-sm transition-colors duration-200 placeholder:text-black/40 hover:bg-gray-50 focus:outline-none" autocomplete="off" />
+    </label>
+</form>
+
+<div class="relative mt-4 overflow-x-auto bg-white">
+    <% if (!contacts.length) { %>
+    <p class="p-6 text-sm text-black/50"><%= q ? c.no_results : k.empty %></p>
+    <% } else { %>
+    <table class="w-full text-left text-sm">
+        <thead class="text-xs text-black/50">
+            <tr>
+                <th class="px-6 pt-5 pb-2 font-medium"><%= k.fields.name %></th>
+                <th class="hidden px-3 pt-5 pb-2 font-medium md:table-cell"><%= k.fields.email %></th>
+                <th class="hidden px-3 pt-5 pb-2 font-medium lg:table-cell"><%= k.fields.phone %></th>
+                <th class="hidden px-6 pt-5 pb-2 font-medium sm:table-cell"><%= k.fields.customers %></th>
+            </tr>
+        </thead>
+        <tbody class="align-top">
+            <% for (const p of contacts) { %>
+            <tr class="relative transition-colors duration-200 hover:bg-yellow-50">
+                <td class="px-6 py-3">
+                    <a href="<%= url(customers_base + '/tengilidir/' + p.id) %>" class="font-medium after:absolute after:inset-0"><%= p.name %></a>
+                    <% if (p.title) { %><p class="text-black/50"><%= p.title %></p><% } %>
+                    <% if (p.email) { %><p class="break-all text-black/50 md:hidden"><%= p.email %></p><% } %>
+                    <ul class="mt-1 sm:hidden"><% for (const l of p.customers) { %><li class="text-xs text-black/50"><%= l.customer.name %></li><% } %></ul>
+                </td>
+                <td class="hidden px-3 py-3 break-all text-black/70 md:table-cell"><%= p.email || '' %></td>
+                <td class="hidden px-3 py-3 whitespace-nowrap tabular-nums text-black/70 lg:table-cell"><%= p.phone || '' %></td>
+                <td class="hidden px-6 py-3 sm:table-cell">
+                    <% for (const l of p.customers) { %>
+                    <span class="block"><%= l.customer.name %><% if (l.role) { %><span class="text-black/40"> · <%= l.role %></span><% } %></span>
+                    <% } %>
+                </td>
+            </tr>
+            <% } %>
+        </tbody>
+    </table>
+    <div class="h-3"></div>
+    <% } %>
+</div>
+
+<%- include('../partials/bottom') %>

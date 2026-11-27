@@ -1,0 +1,211 @@
+<% const c = t.portal.customers; const f = c.fields; const here = url(customers_base + '/' + customer.id); %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none";
+    const label = "mb-1.5 block text-xs text-black/50";
+    const select_chevron = '<svg viewBox="0 0 20 20" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>';
+    const small_btn = "px-2.5 py-1.5 text-xs font-medium text-black/60 transition-colors duration-200 hover:bg-gray-100 hover:text-black";
+    const yes_no = (v) => v ? c.yes : c.no;
+%>
+<%- include('../partials/top', { page_title: customer.name }) %>
+
+<nav class="flex flex-wrap items-center gap-1.5 text-sm text-black/60">
+    <a href="<%= url(customers_base) %>" class="inline-flex items-center gap-1.5 hover:text-black"><%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= c.title %></a>
+    <% for (const a of ancestors) { %>
+    <%- include('../partials/icon', { name: 'chevron-right', cls: 'size-3.5 text-black/30' }) %>
+    <a href="<%= url(customers_base + '/' + a.id) %>" class="hover:text-black"><%= a.name %></a>
+    <% } %>
+</nav>
+
+<section class="mt-4 bg-white p-6 sm:p-8">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h1 class="text-2xl font-semibold <%= customer.archived_at ? 'text-black/50' : '' %>"><%= customer.name %></h1>
+                <% if (customer.archived_at) { %><span class="bg-gray-100 px-2 py-0.5 text-xs font-medium text-black/60"><%= c.archived %></span><% } %>
+                <% if (!customer.kennitala) { %><span class="bg-gray-100 px-2 py-0.5 text-xs font-medium text-black/60"><%= c.foreign %></span><% } %>
+                <% if (person) { %><span class="bg-gray-100 px-2 py-0.5 text-xs font-medium text-black/60"><%= c.person %></span><% } %>
+            </div>
+            <p class="mt-1 text-sm text-black/50">
+                <span class="tabular-nums">#<%= customer.number %></span>
+                <% if (customer.kennitala) { %> · <span class="tabular-nums"><%= kt(customer.kennitala) %></span><% } %>
+                <% if (ancestors.length) { %> · <%= c.subsidiary_of %> <a href="<%= url(customers_base + '/' + ancestors[ancestors.length - 1].id) %>" class="at--custom-link"><%= ancestors[ancestors.length - 1].name %></a><% } %>
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <% if (!customer.archived_at) { %>
+            <a href="<%= url(invoices_base + '/nyr') %>?vidskiptavinur=<%= customer.id %>" class="flex h-10 items-center gap-2 bg-black px-4 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+                <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= c.actions.new_invoice %>
+            </a>
+            <% } %>
+            <a href="<%= here + '/breyta' %>" class="flex h-10 items-center bg-gray-100 px-4 text-sm font-medium transition-colors duration-200 hover:bg-gray-200"><%= c.actions.edit %></a>
+            <form method="post" action="<%= here + '/geymsla' %>" <% if (!customer.archived_at) { %>hx-confirm="<%= c.confirm.archive %>"<% } %>>
+                <input type="hidden" name="archived" value="<%= customer.archived_at ? '0' : '1' %>" />
+                <button type="submit" class="h-10 bg-gray-100 px-4 text-sm font-medium transition-colors duration-200 hover:bg-gray-200"><%= customer.archived_at ? c.actions.unarchive : c.actions.archive %></button>
+            </form>
+            <% if (!invoice_count) { %>
+            <form method="post" action="<%= here + '/eyda' %>" hx-confirm="<%= c.confirm.delete_customer %>">
+                <button type="submit" class="h-10 bg-gray-100 px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= c.actions.delete %></button>
+            </form>
+            <% } %>
+        </div>
+    </div>
+
+    <% if (customer.archived_at) { %>
+    <p class="mt-5 bg-gray-100 px-4 py-3 text-sm text-black/70"><%= c.archived_notice %></p>
+    <% } %>
+
+    <div class="mt-6 grid gap-8 lg:grid-cols-2">
+        <div>
+            <h2 class="text-sm font-semibold"><%= c.sections.details %></h2>
+            <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                <div><dt class="text-xs text-black/50"><%= f.kennitala %></dt><dd class="mt-0.5 tabular-nums"><%= customer.kennitala ? kt(customer.kennitala) : '–' %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.vat_number %></dt><dd class="mt-0.5"><%= customer.vat_number || '–' %></dd></div>
+                <div class="col-span-2 sm:col-span-1 min-w-0"><dt class="text-xs text-black/50"><%= f.email %></dt><dd class="mt-0.5 break-all"><% if (customer.email) { %><a href="mailto:<%= customer.email %>" class="at--custom-link"><%= customer.email %></a><% } else { %>–<% } %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.phone %></dt><dd class="mt-0.5 tabular-nums"><%= customer.phone || '–' %></dd></div>
+                <div class="col-span-2 sm:col-span-1">
+                    <dt class="text-xs text-black/50"><%= f.address %></dt>
+                    <dd class="mt-0.5">
+                        <% if (customer.address) { %><%= customer.address %><br /><% } %>
+                        <% if (customer.zip_code || customer.city) { %><%= [customer.zip_code, customer.city].filter(Boolean).join(' ') %><br /><% } %>
+                        <%= country_name(customer.country) %>
+                    </dd>
+                </div>
+                <div><dt class="text-xs text-black/50"><%= f.created %></dt><dd class="mt-0.5"><%= date(customer.created_at) %></dd></div>
+                <% if (customer.notes) { %>
+                <div class="col-span-2"><dt class="text-xs text-black/50"><%= f.notes %></dt><dd class="mt-0.5 whitespace-pre-line text-black/80"><%= customer.notes %></dd></div>
+                <% } %>
+            </dl>
+        </div>
+        <div>
+            <h2 class="text-sm font-semibold"><%= c.sections.invoicing %></h2>
+            <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                <div><dt class="text-xs text-black/50"><%= f.due_days %></dt><dd class="mt-0.5"><%= customer.due_days ? customer.due_days + ' ' + c.hints.due_days : c.on_invoice_date %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.final_due_days %></dt><dd class="mt-0.5"><%= customer.final_due_days %> <%= c.hints.final_due_days %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.currency %></dt><dd class="mt-0.5"><%= customer.currency %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.language %></dt><dd class="mt-0.5"><%= c.languages[customer.language] || customer.language %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.create_claim %></dt><dd class="mt-0.5"><%= yes_no(customer.create_claim) %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= f.send_electronic_invoices %></dt><dd class="mt-0.5"><%= yes_no(customer.send_electronic_invoices) %></dd></div>
+                <% if (customer.invoice_notes) { %>
+                <div class="col-span-2"><dt class="text-xs text-black/50"><%= f.invoice_notes %></dt><dd class="mt-0.5 whitespace-pre-line text-black/80"><%= customer.invoice_notes %></dd></div>
+                <% } %>
+                <div class="col-span-2">
+                    <dt class="text-xs text-black/50"><%= f.payday %></dt>
+                    <dd class="mt-0.5 text-black/70"><%= customer.payday_id ? c.payday.linked : c.payday.not_linked %></dd>
+                </div>
+            </dl>
+        </div>
+    </div>
+</section>
+
+<section class="mt-4 bg-white" id="reikningar">
+    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-6 pt-6 sm:px-8">
+        <div>
+            <h2 class="text-lg font-semibold"><%= c.sections.invoices %></h2>
+            <% if (outstanding.length) { %>
+            <p class="mt-0.5 text-sm text-black/60"><%= f.outstanding %>: <span class="font-medium text-black tabular-nums"><%= outstanding.map(o => money(o)).join(' · ') %></span></p>
+            <% } %>
+        </div>
+        <div class="flex items-center gap-4 text-sm">
+            <% if (has_group) { %>
+            <a href="<%= here %>?<%= group ? '' : 'samstaeda=1' %>#reikningar" class="flex items-center gap-2 text-black/60 hover:text-black">
+                <span class="flex size-4 items-center justify-center <%= group ? 'bg-black text-gray-100' : 'bg-gray-100' %>"><% if (group) { %><%- include('../partials/icon', { name: 'check', cls: 'size-3' }) %><% } %></span>
+                <%= c.include_group %>
+            </a>
+            <% } %>
+            <% if (invoice_count > invoices.length) { %><a href="<%= url(invoices_base) %>?vidskiptavinur=<%= customer.id %>" class="at--custom-link"><%= c.actions.all_invoices %> (<%= invoice_count %>)</a><% } %>
+        </div>
+    </div>
+    <% if (!invoices.length) { %>
+    <p class="px-6 pt-3 pb-6 text-sm text-black/50 sm:px-8"><%= c.no_invoices %></p>
+    <% } else { %>
+    <%- include('../invoices/table', { invoices, show_customer: group, wide: true }) %>
+    <div class="h-4"></div>
+    <% } %>
+</section>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
+    <section class="min-w-0 bg-white" id="tengilidir">
+        <h2 class="px-6 pt-6 text-lg font-semibold sm:px-8"><%= c.sections.contacts %></h2>
+        <% if (!contacts.length) { %>
+        <p class="px-6 pt-3 text-sm text-black/50 sm:px-8"><%= c.no_contacts %></p>
+        <% } else { %>
+        <ul class="mt-2">
+            <% for (const l of contacts) { %>
+            <li class="flex items-start justify-between gap-3 px-6 py-3 transition-colors duration-200 hover:bg-yellow-50 sm:px-8">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <a href="<%= url(customers_base + '/tengilidir/' + l.contact.id) %>" class="font-medium"><%= l.contact.name %></a>
+                        <% if (l.billing) { %><span class="bg-yellow-300 px-1.5 py-0.5 text-[11px] font-medium"><%= c.link.billing_short %></span><% } %>
+                    </div>
+                    <p class="text-sm text-black/60"><%= [l.role, l.contact.title].filter(Boolean).join(' · ') %></p>
+                    <p class="text-sm break-all text-black/60">
+                        <% if (l.contact.email) { %><a href="mailto:<%= l.contact.email %>" class="hover:text-black"><%= l.contact.email %></a><% } %>
+                        <% if (l.contact.email && l.contact.phone) { %> · <% } %>
+                        <% if (l.contact.phone) { %><span class="whitespace-nowrap tabular-nums"><%= l.contact.phone %></span><% } %>
+                    </p>
+                </div>
+                <form method="post" action="<%= here + '/tengilidir/' + l.contact.id + '/aftengja' %>" hx-confirm="<%= c.confirm.unlink %>" class="shrink-0">
+                    <button type="submit" class="<%= small_btn %>"><%= c.link.unlink %></button>
+                </form>
+            </li>
+            <% } %>
+        </ul>
+        <% } %>
+
+        <details class="group/add mt-2" <%= contacts.length ? '' : 'open' %>>
+        <summary class="flex cursor-pointer list-none items-center gap-2 px-6 py-4 text-sm font-medium text-black/60 transition-colors duration-200 hover:text-black sm:px-8 [&::-webkit-details-marker]:hidden">
+            <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= c.link.add %>
+        </summary>
+        <form method="post" action="<%= here + '/tengilidir' %>" class="bg-gray-50 px-6 py-5 sm:px-8">
+            <% if (other_contacts.length) { %>
+            <label class="block">
+                <span class="<%= label %>"><%= c.link.existing %></span>
+                <span class="relative block">
+                    <select name="contact_id" class="<%= input %> appearance-none bg-white pr-9">
+                        <option value="__new__"><%= c.link.or_new %>…</option>
+                        <% for (const o of other_contacts) { %><option value="<%= o.id %>"><%= o.name %><%= o.title ? ' · ' + o.title : '' %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+            </label>
+            <% } %>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2" data-show-if="contact_id=__new__">
+                <label class="block"><span class="<%= label %>"><%= c.contacts.fields.name %></span><input name="name" class="<%= input %> bg-white" placeholder="<%= c.placeholders.contact_name %>" autocomplete="off" /></label>
+                <label class="block"><span class="<%= label %>"><%= c.contacts.fields.title %></span><input name="title" class="<%= input %> bg-white" placeholder="<%= c.placeholders.contact_title %>" autocomplete="off" /></label>
+                <label class="block"><span class="<%= label %>"><%= c.contacts.fields.email %></span><input name="email" type="email" class="<%= input %> bg-white" placeholder="<%= c.placeholders.contact_email %>" autocomplete="off" /></label>
+                <label class="block"><span class="<%= label %>"><%= c.contacts.fields.phone %></span><input name="phone" class="<%= input %> bg-white" autocomplete="off" /></label>
+            </div>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2 sm:items-end">
+                <label class="block"><span class="<%= label %>"><%= c.link.role %></span><input name="role" class="<%= input %> bg-white" placeholder="<%= c.placeholders.role %>" autocomplete="off" /></label>
+                <label class="flex h-11 items-center gap-2 text-sm"><input type="checkbox" name="billing" value="1" class="size-4 accent-black" /> <%= c.link.billing %></label>
+            </div>
+            <button type="submit" class="mt-4 flex h-10 items-center gap-2 bg-black px-4 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+                <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= c.actions.add %>
+            </button>
+        </form>
+        </details>
+    </section>
+
+    <section class="min-w-0 bg-white pb-6" id="dotturfelog">
+        <div class="flex items-center justify-between gap-4 px-6 pt-6 sm:px-8">
+            <h2 class="text-lg font-semibold"><%= c.sections.subsidiaries %></h2>
+            <a href="<%= url(customers_base + '/nyr') %>?yfir=<%= customer.id %>" class="flex items-center gap-1.5 text-sm font-medium text-black/60 hover:text-black">
+                <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= c.new_subsidiary %>
+            </a>
+        </div>
+        <% if (!subsidiaries.length) { %>
+        <p class="px-6 pt-3 text-sm text-black/50 sm:px-8"><%= c.no_subsidiaries %></p>
+        <% } else { %>
+        <ul class="mt-2">
+            <% for (const s of subsidiaries) { %>
+            <li class="relative px-6 py-2.5 transition-colors duration-200 hover:bg-yellow-50 sm:px-8">
+                <a href="<%= url(customers_base + '/' + s.id) %>" class="font-medium after:absolute after:inset-0 <%= s.archived_at ? 'text-black/50' : '' %>"><%= s.name %></a>
+                <p class="text-xs text-black/40">#<%= s.number %><% if (s.kennitala) { %> · <span class="tabular-nums"><%= kt(s.kennitala) %></span><% } %><% if (s.archived_at) { %> · <%= c.archived %><% } %></p>
+            </li>
+            <% } %>
+        </ul>
+        <% } %>
+    </section>
+</div>
+
+<%- include('../partials/bottom') %>

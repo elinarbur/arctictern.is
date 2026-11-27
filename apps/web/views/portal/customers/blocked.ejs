@@ -1,0 +1,17 @@
+<% const c = t.portal.customers; %>
+<%- include('../partials/top', { page_title: customer.name }) %>
+
+<a href="<%= url(customers_base + '/' + customer.id) %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= customer.name %>
+</a>
+
+<section class="mt-4 max-w-2xl bg-white p-6 sm:p-8">
+    <h1 class="text-xl font-semibold"><%= customer.name %></h1>
+    <p class="mt-2 text-black/70"><%= message %></p>
+    <form method="post" action="<%= url(customers_base + '/' + customer.id + '/geymsla') %>" class="mt-5">
+        <input type="hidden" name="archived" value="1" />
+        <button type="submit" class="h-10 bg-black px-4 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= c.actions.archive %></button>
+    </form>
+</section>
+
+<%- include('../partials/bottom') %>

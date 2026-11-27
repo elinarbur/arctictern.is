@@ -1,0 +1,150 @@
+<% const c = t.portal.customers; const f = c.fields; const title = editing ? c.edit_customer : (values.parent_id ? c.new_subsidiary : c.new_customer); %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const area = "block w-full bg-gray-100 p-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const err = (k) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : "";
+    const hint = (k, text) => errors[k] ? err(k) : `<p class="mt-1 text-xs text-black/50">${text}</p>`;
+    const v = (k) => values[k] === undefined ? '' : values[k];
+    const back = editing ? url(customers_base + '/' + editing.id) : url(customers_base);
+    const select_chevron = '<svg viewBox="0 0 20 20" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>';
+%>
+<%- include('../partials/top', { page_title: title }) %>
+
+<a href="<%= back %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= editing ? editing.name : c.title %>
+</a>
+
+<h1 class="mt-3 text-2xl font-semibold"><%= title %></h1>
+
+<form method="post" action="<%= editing ? url(customers_base + '/' + editing.id) : url(customers_base) %>" class="mt-6 max-w-4xl bg-white p-6 sm:p-8" novalidate>
+    <div class="space-y-5">
+        <div class="grid gap-5 sm:grid-cols-[2fr_1fr] sm:gap-4">
+            <div>
+                <label for="name" class="<%= label %>"><%= f.name %></label>
+                <input id="name" name="name" value="<%= v('name') %>" class="<%= input %>" placeholder="<%= c.placeholders.name %>" autocomplete="off" aria-invalid="<%= !!errors.name %>" required <%= editing ? '' : 'autofocus' %> />
+                <%- err('name') %>
+            </div>
+            <div>
+                <label for="kennitala" class="<%= label %>"><%= f.kennitala %></label>
+                <input id="kennitala" name="kennitala" value="<%= v('kennitala') %>" class="<%= input %> tabular-nums" placeholder="<%= c.placeholders.kennitala %>" inputmode="numeric" autocomplete="off" aria-invalid="<%= !!errors.kennitala %>" />
+                <%- hint('kennitala', c.hints.kennitala) %>
+            </div>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-3 sm:gap-4">
+            <div class="sm:col-span-2">
+                <label for="email" class="<%= label %>"><%= f.email %></label>
+                <input id="email" name="email" type="email" value="<%= v('email') %>" class="<%= input %>" placeholder="<%= c.placeholders.email %>" autocomplete="off" aria-invalid="<%= !!errors.email %>" />
+                <%- hint('email', c.hints.email) %>
+            </div>
+            <div>
+                <label for="phone" class="<%= label %>"><%= f.phone %></label>
+                <input id="phone" name="phone" value="<%= v('phone') %>" class="<%= input %>" placeholder="<%= c.placeholders.phone %>" autocomplete="off" />
+            </div>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-[2fr_1fr_2fr] sm:gap-4">
+            <div>
+                <label for="address" class="<%= label %>"><%= f.address %></label>
+                <input id="address" name="address" value="<%= v('address') %>" class="<%= input %>" placeholder="<%= c.placeholders.address %>" autocomplete="off" />
+            </div>
+            <div>
+                <label for="zip_code" class="<%= label %>"><%= f.zip_code %></label>
+                <input id="zip_code" name="zip_code" value="<%= v('zip_code') %>" class="<%= input %>" placeholder="<%= c.placeholders.zip_code %>" autocomplete="off" />
+            </div>
+            <div>
+                <label for="city" class="<%= label %>"><%= f.city %></label>
+                <input id="city" name="city" value="<%= v('city') %>" class="<%= input %>" placeholder="<%= c.placeholders.city %>" autocomplete="off" />
+            </div>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-3 sm:gap-4">
+            <div>
+                <label for="country" class="<%= label %>"><%= f.country %></label>
+                <span class="relative block">
+                    <select id="country" name="country" class="<%= input %> appearance-none pr-9" aria-invalid="<%= !!errors.country %>">
+                        <% for (const ct of countries) { %><option value="<%= ct.code %>" <%= v('country') === ct.code ? 'selected' : '' %>><%= ct.name %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+                <%- err('country') %>
+            </div>
+            <div>
+                <label for="vat_number" class="<%= label %>"><%= f.vat_number %></label>
+                <input id="vat_number" name="vat_number" value="<%= v('vat_number') %>" class="<%= input %>" placeholder="<%= c.placeholders.vat_number %>" autocomplete="off" />
+            </div>
+            <div>
+                <label for="parent_id" class="<%= label %>"><%= f.parent %></label>
+                <span class="relative block">
+                    <select id="parent_id" name="parent_id" class="<%= input %> appearance-none pr-9" aria-invalid="<%= !!errors.parent_id %>">
+                        <option value=""><%= c.no_parent %></option>
+                        <% for (const p of parents) { %><option value="<%= p.id %>" <%= v('parent_id') === p.id ? 'selected' : '' %>><%= p.label %><%= p.archived ? ' (' + c.archived.toLowerCase() + ')' : '' %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+                <%- hint('parent_id', c.hints.parent) %>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="mt-8 text-sm font-semibold"><%= c.sections.invoicing %></h2>
+    <div class="mt-4 space-y-5">
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div>
+                <label for="due_days" class="<%= label %>"><%= f.due_days %></label>
+                <input id="due_days" name="due_days" value="<%= v('due_days') %>" class="<%= input %> tabular-nums" inputmode="numeric" autocomplete="off" aria-invalid="<%= !!errors.due_days %>" />
+                <%- hint('due_days', c.hints.due_days) %>
+            </div>
+            <div>
+                <label for="final_due_days" class="<%= label %>"><%= f.final_due_days %></label>
+                <input id="final_due_days" name="final_due_days" value="<%= v('final_due_days') %>" class="<%= input %> tabular-nums" inputmode="numeric" autocomplete="off" aria-invalid="<%= !!errors.final_due_days %>" />
+                <%- hint('final_due_days', c.hints.final_due_days) %>
+            </div>
+            <div>
+                <label for="currency" class="<%= label %>"><%= f.currency %></label>
+                <span class="relative block">
+                    <select id="currency" name="currency" class="<%= input %> appearance-none pr-9">
+                        <% for (const cur of currencies) { %><option value="<%= cur %>" <%= v('currency') === cur ? 'selected' : '' %>><%= cur %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+            </div>
+            <div>
+                <label for="language" class="<%= label %>"><%= f.language %></label>
+                <span class="relative block">
+                    <select id="language" name="language" class="<%= input %> appearance-none pr-9">
+                        <% for (const l of ['is', 'en']) { %><option value="<%= l %>" <%= v('language') === l ? 'selected' : '' %>><%= c.languages[l] %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+            </div>
+        </div>
+        <div class="space-y-3">
+            <label class="flex items-start gap-3 text-sm">
+                <input type="checkbox" name="create_claim" value="1" class="mt-0.5 size-4 shrink-0 accent-black" <%= values.create_claim ? 'checked' : '' %> />
+                <span><span class="font-medium"><%= f.create_claim %></span><span class="block text-black/50"><%= c.hints.create_claim %></span></span>
+            </label>
+            <label class="flex items-start gap-3 text-sm">
+                <input type="checkbox" name="send_electronic_invoices" value="1" class="mt-0.5 size-4 shrink-0 accent-black" <%= values.send_electronic_invoices ? 'checked' : '' %> />
+                <span><span class="font-medium"><%= f.send_electronic_invoices %></span><span class="block text-black/50"><%= c.hints.send_electronic_invoices %></span></span>
+            </label>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <div>
+                <label for="invoice_notes" class="<%= label %>"><%= f.invoice_notes %></label>
+                <textarea id="invoice_notes" name="invoice_notes" rows="3" class="<%= area %>" placeholder="<%= c.placeholders.invoice_notes %>"><%= v('invoice_notes') %></textarea>
+                <p class="mt-1 text-xs text-black/50"><%= c.hints.invoice_notes %></p>
+            </div>
+            <div>
+                <label for="notes" class="<%= label %>"><%= f.notes %></label>
+                <textarea id="notes" name="notes" rows="3" class="<%= area %>"><%= v('notes') %></textarea>
+                <p class="mt-1 text-xs text-black/50"><%= c.hints.notes %></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-8 flex items-center gap-4">
+        <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= editing ? c.actions.save : c.actions.create %></button>
+        <a href="<%= back %>" class="text-sm text-black/60 hover:text-black"><%= c.actions.cancel %></a>
+    </div>
+</form>
+
+<%- include('../partials/bottom') %>

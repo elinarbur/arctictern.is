@@ -1,0 +1,143 @@
+<% const iv = t.portal.invoices; const f = iv.fields; const title = editing ? iv.edit_invoice : iv.new_invoice; %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const err = (k) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : "";
+    const hint = (k, text) => errors[k] ? err(k) : `<p class="mt-1 text-xs text-black/50">${text}</p>`;
+    const back = editing ? url(invoices_base + '/' + editing.id) : url(invoices_base);
+    const select_chevron = '<svg viewBox="0 0 20 20" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>';
+    const empty_line = { description: '', comment: '', sku: '', quantity: '1', price: '', vat: '24', discount: '' };
+%>
+<%- include('../partials/top', { page_title: title }) %>
+
+<a href="<%= back %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= editing ? (invoice_number(editing) || iv.draft) : iv.title %>
+</a>
+
+<h1 class="mt-3 text-2xl font-semibold"><%= title %></h1>
+
+<form
+    method="post"
+    action="<%= editing ? url(invoices_base + '/' + editing.id) : url(invoices_base) %>"
+    class="mt-6 max-w-5xl bg-white p-6 sm:p-8"
+    novalidate
+    data-invoice-form
+    data-locale="<%= lang === 'is' ? 'is-IS' : 'en-GB' %>"
+    data-exponents="<%= JSON.stringify(exponents) %>"
+    <%= editing ? '' : 'data-apply-defaults' %>
+>
+    <div class="space-y-5">
+        <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <div>
+                <label for="customer_id" class="<%= label %>"><%= f.customer %></label>
+                <span class="relative block">
+                    <select id="customer_id" name="customer_id" class="<%= input %> appearance-none pr-9" aria-invalid="<%= !!errors.customer_id %>" required data-invoice-customer>
+                        <option value=""><%= f.choose_customer %></option>
+                        <% for (const c of customers) { %>
+                        <option value="<%= c.id %>" <%= values.customer_id === c.id ? 'selected' : '' %> data-due-days="<%= c.due_days %>" data-final-days="<%= c.final_due_days %>" data-currency="<%= c.currency %>" data-claim="<%= c.create_claim ? '1' : '0' %>" data-parent="<%= c.parent_id || '' %>"><%= c.name %></option>
+                        <% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+                <%- hint('customer_id', iv.hints.defaults) %>
+            </div>
+            <div>
+                <label for="payor_id" class="<%= label %>"><%= f.payor %></label>
+                <span class="relative block">
+                    <select id="payor_id" name="payor_id" class="<%= input %> appearance-none pr-9">
+                        <option value=""><%= f.payor_self %></option>
+                        <% for (const c of customers) { %><option value="<%= c.id %>" <%= values.payor_id === c.id ? 'selected' : '' %>><%= c.name %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+                <p class="mt-1 text-xs text-black/50"><%= iv.hints.payor %></p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div>
+                <label for="invoice_date" class="<%= label %>"><%= f.invoice_date %></label>
+                <input id="invoice_date" type="date" name="invoice_date" value="<%= values.invoice_date %>" class="<%= input %>" aria-invalid="<%= !!errors.invoice_date %>" required data-invoice-date />
+                <%- err('invoice_date') %>
+            </div>
+            <div>
+                <label for="due_date" class="<%= label %>"><%= f.due_date %></label>
+                <input id="due_date" type="date" name="due_date" value="<%= values.due_date %>" class="<%= input %>" aria-invalid="<%= !!errors.due_date %>" required data-invoice-due />
+                <%- err('due_date') %>
+            </div>
+            <div>
+                <label for="final_due_date" class="<%= label %>"><%= f.final_due_date %></label>
+                <input id="final_due_date" type="date" name="final_due_date" value="<%= values.final_due_date %>" class="<%= input %>" aria-invalid="<%= !!errors.final_due_date %>" required data-invoice-final />
+                <%- err('final_due_date') %>
+            </div>
+            <div>
+                <label for="currency" class="<%= label %>"><%= f.currency %></label>
+                <span class="relative block">
+                    <select id="currency" name="currency" class="<%= input %> appearance-none pr-9" data-invoice-currency>
+                        <% for (const cur of currencies) { %><option value="<%= cur %>" <%= values.currency === cur ? 'selected' : '' %>><%= cur %></option><% } %>
+                    </select>
+                    <%- select_chevron %>
+                </span>
+            </div>
+        </div>
+
+        <div class="grid gap-5 sm:grid-cols-[2fr_1fr] sm:gap-4">
+            <div>
+                <label for="description" class="<%= label %>"><%= f.description %></label>
+                <input id="description" name="description" value="<%= values.description %>" maxlength="1024" class="<%= input %>" placeholder="<%= iv.placeholders.description %>" autocomplete="off" />
+                <p class="mt-1 text-xs text-black/50"><%= iv.hints.description %></p>
+            </div>
+            <div>
+                <label for="reference" class="<%= label %>"><%= f.reference %></label>
+                <input id="reference" name="reference" value="<%= values.reference %>" class="<%= input %>" placeholder="<%= iv.placeholders.reference %>" autocomplete="off" />
+                <p class="mt-1 text-xs text-black/50"><%= iv.hints.reference %></p>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="mt-8 text-sm font-semibold"><%= f.lines %></h2>
+    <%- err('lines') %>
+    <div data-repeater>
+        <div class="mt-3 hidden grid-cols-[minmax(0,1fr)_4.5rem_8rem_5.5rem_4.5rem_7.5rem_2rem] gap-x-2 text-xs text-black/50 sm:grid">
+            <span><%= f.line_description %></span>
+            <span class="text-right"><%= f.quantity %></span>
+            <span class="text-right"><%= f.unit_price %> <span class="text-black/35">(<%= f.excl_vat %>)</span></span>
+            <span><%= f.vat %></span>
+            <span class="text-right"><%= f.discount %></span>
+            <span class="text-right"><%= f.amount %></span>
+            <span></span>
+        </div>
+        <div class="divide-y divide-gray-100" data-repeat-rows>
+            <% values.lines.forEach((line, i) => { %><%- include('line', { line, bad: line_errors[i], vat_rates }) %><% }) %>
+        </div>
+        <template data-repeat-template><%- include('line', { line: empty_line, bad: null, vat_rates }) %></template>
+        <button type="button" class="mt-2 flex items-center gap-2 px-1 py-1.5 text-sm font-medium text-black/60 transition-colors duration-200 hover:text-black" data-repeat-add>
+            <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= iv.add_line %>
+        </button>
+    </div>
+
+    <dl class="mt-4 ml-auto max-w-xs space-y-1.5 text-sm" data-invoice-totals>
+        <div class="flex justify-between gap-6"><dt class="text-black/60"><%= f.subtotal %></dt><dd class="tabular-nums" data-total-excl>–</dd></div>
+        <div class="flex justify-between gap-6"><dt class="text-black/60"><%= f.vat_total %></dt><dd class="tabular-nums" data-total-vat>–</dd></div>
+        <div class="flex justify-between gap-6 pt-1 text-base font-semibold"><dt><%= f.total %></dt><dd class="tabular-nums" data-total-incl>–</dd></div>
+    </dl>
+
+    <div class="mt-8 space-y-3">
+        <label class="flex items-start gap-3 text-sm">
+            <input type="checkbox" name="create_claim" value="1" class="mt-0.5 size-4 shrink-0 accent-black" <%= values.create_claim ? 'checked' : '' %> data-invoice-claim />
+            <span><span class="font-medium"><%= f.create_claim %></span><span class="block text-black/50"><%= t.portal.customers.hints.create_claim %></span></span>
+        </label>
+        <label class="flex items-start gap-3 text-sm">
+            <input type="checkbox" name="send_email" value="1" class="mt-0.5 size-4 shrink-0 accent-black" <%= values.send_email ? 'checked' : '' %> />
+            <span><span class="font-medium"><%= f.send_email %></span><span class="block text-black/50"><%= iv.hints.send_email %></span></span>
+        </label>
+    </div>
+
+    <div class="mt-8 flex flex-wrap items-center gap-4">
+        <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= editing ? iv.actions.save : iv.actions.create %></button>
+        <a href="<%= back %>" class="text-sm text-black/60 hover:text-black"><%= iv.actions.cancel %></a>
+        <p class="w-full text-xs text-black/50 sm:ml-auto sm:w-auto"><%= payday_configured ? iv.issue_hint.payday : iv.issue_hint.local %></p>
+    </div>
+</form>
+
+<%- include('../partials/bottom') %>

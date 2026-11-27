@@ -1,0 +1,35 @@
+<%# Invoice rows. include('../invoices/table', { invoices, show_customer, wide }) — invoices carry .customer; wide = inside a sm:px-8 card. %>
+<% const iv = t.portal.invoices; const col = iv.columns; const first = typeof wide !== 'undefined' && wide ? 'pl-6 sm:pl-8' : 'pl-6'; const last = typeof wide !== 'undefined' && wide ? 'pr-6 sm:pr-8' : 'pr-6'; %>
+<div class="relative overflow-x-auto">
+    <table class="w-full text-left text-sm">
+        <thead class="text-xs text-black/50">
+            <tr>
+                <th class="<%= first %> pt-4 pb-2 pr-3 font-medium"><%= col.number %></th>
+                <% if (show_customer) { %><th class="px-3 pt-4 pb-2 font-medium"><%= col.customer %></th><% } %>
+                <th class="hidden px-3 pt-4 pb-2 font-medium sm:table-cell"><%= col.invoice_date %></th>
+                <th class="hidden px-3 pt-4 pb-2 font-medium md:table-cell"><%= col.final_due_date %></th>
+                <th class="px-3 pt-4 pb-2 text-right font-medium"><%= col.amount %></th>
+                <th class="<%= last %> pt-4 pb-2 pl-3 font-medium"><%= col.status %></th>
+            </tr>
+        </thead>
+        <tbody>
+            <% for (const i of invoices) { const n = invoice_number(i); const st = display_status(i); %>
+            <tr class="relative transition-colors duration-200 hover:bg-yellow-50">
+                <td class="<%= first %> py-3 pr-3 whitespace-nowrap">
+                    <a href="<%= url(invoices_base + '/' + i.id) %>" class="font-medium tabular-nums after:absolute after:inset-0 <%= n ? '' : 'text-black/50' %>"><%= n || iv.status.DRAFT %></a>
+                </td>
+                <% if (show_customer) { %>
+                <td class="max-w-0 px-3 py-3 sm:max-w-none">
+                    <span class="block truncate"><%= i.customer ? i.customer.name : '' %></span>
+                    <% if (i.description) { %><span class="block max-w-xs truncate text-xs text-black/40"><%= i.description %></span><% } %>
+                </td>
+                <% } %>
+                <td class="hidden px-3 py-3 whitespace-nowrap text-black/70 sm:table-cell"><%= date(i.invoice_date) %></td>
+                <td class="hidden px-3 py-3 whitespace-nowrap md:table-cell <%= st === 'OVERDUE' ? 'text-red-800' : 'text-black/70' %>"><%= date(i.final_due_date) %></td>
+                <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums"><%= money({ amount: i.amount_incl_vat, currency: i.currency }) %></td>
+                <td class="<%= last %> py-3 pl-3"><%- include('chip', { status: st }) %></td>
+            </tr>
+            <% } %>
+        </tbody>
+    </table>
+</div>

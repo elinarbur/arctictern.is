@@ -1,5 +1,6 @@
 node_modules/
 .build/
+dist/
 .env
-src/generated/
+**/src/generated/
 .dev-ca/

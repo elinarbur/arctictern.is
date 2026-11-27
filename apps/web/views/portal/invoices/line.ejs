@@ -1,0 +1,45 @@
+<%# One invoice line in the form. include('line', { line, bad, vat_rates }) — bad: { field: true } for fields with errors. %>
+<%
+    const iv = t.portal.invoices; const f = iv.fields;
+    const cell = "block h-10 w-full bg-gray-100 px-2.5 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const small = "block h-8 w-full bg-transparent px-2.5 text-xs text-black/70 transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-100 focus:bg-gray-100 focus:outline-none";
+    const b = bad || {};
+    const rates = vat_rates.map(String);
+    const vat_custom = line.vat !== '' && !rates.includes(line.vat);
+%>
+<div class="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_4.5rem_8rem_5.5rem_4.5rem_7.5rem_2rem] sm:items-start" data-repeat-row data-line>
+    <label class="col-span-2 block sm:col-span-1">
+        <span class="mb-1 block text-xs text-black/50 sm:sr-only"><%= f.line_description %></span>
+        <input name="line_description" value="<%= line.description %>" class="<%= cell %>" placeholder="<%= iv.placeholders.line_description %>" aria-invalid="<%= !!b.description %>" autocomplete="off" />
+    </label>
+    <div class="col-span-2 grid grid-cols-[3.5rem_minmax(0,1fr)_5rem_3.5rem] gap-2 sm:contents">
+        <label class="block">
+            <span class="mb-1 block text-xs text-black/50 sm:sr-only"><%= f.quantity %></span>
+            <input name="line_quantity" value="<%= line.quantity %>" class="<%= cell %> text-right tabular-nums" inputmode="decimal" aria-invalid="<%= !!b.quantity %>" autocomplete="off" data-line-quantity />
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-xs text-black/50 sm:sr-only"><%= f.unit_price %></span>
+            <input name="line_price" value="<%= line.price %>" class="<%= cell %> text-right tabular-nums" inputmode="decimal" placeholder="<%= iv.placeholders.unit_price %>" aria-invalid="<%= !!b.price %>" autocomplete="off" data-line-price />
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-xs text-black/50 sm:sr-only"><%= f.vat %></span>
+            <span class="relative block">
+                <select name="line_vat" class="<%= cell %> appearance-none pr-6 tabular-nums" aria-invalid="<%= !!b.vat %>" data-line-vat>
+                    <% for (const r of rates) { %><option value="<%= r %>" <%= line.vat === r ? 'selected' : '' %>><%= r %>%</option><% } %>
+                    <% if (vat_custom) { %><option value="<%= line.vat %>" selected><%= line.vat %>%</option><% } %>
+                </select>
+                <svg viewBox="0 0 20 20" class="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+            </span>
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-xs text-black/50 sm:sr-only"><%= f.discount %></span>
+            <input name="line_discount" value="<%= line.discount %>" class="<%= cell %> text-right tabular-nums" inputmode="decimal" placeholder="0" aria-invalid="<%= !!b.discount %>" autocomplete="off" data-line-discount />
+        </label>
+    </div>
+    <p class="flex h-10 items-center justify-end text-sm whitespace-nowrap tabular-nums text-black/70 max-sm:col-start-1 max-sm:row-start-4 max-sm:justify-start" data-line-amount></p>
+    <button type="button" class="flex size-10 items-center justify-center text-black/40 transition-colors duration-200 hover:bg-red-50 hover:text-red-800 max-sm:col-start-2 max-sm:row-start-4 sm:size-auto sm:h-10" title="<%= iv.remove_line %>" aria-label="<%= iv.remove_line %>" data-repeat-remove>×</button>
+    <div class="col-span-2 grid grid-cols-[1fr_8rem] gap-2 sm:col-span-6">
+        <label class="block"><span class="sr-only"><%= f.comment %></span><input name="line_comment" value="<%= line.comment %>" class="<%= small %>" placeholder="+ <%= f.comment.toLowerCase() %>" autocomplete="off" /></label>
+        <label class="block"><span class="sr-only"><%= f.sku %></span><input name="line_sku" value="<%= line.sku %>" class="<%= small %>" placeholder="+ <%= f.sku.toLowerCase() %>" autocomplete="off" /></label>
+    </div>
+</div>

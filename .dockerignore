@@ -1,6 +1,8 @@
-node_modules/
+**/node_modules/
 .vscode/
-.build/
-.env
-src/generated/
-.dev-ca/
+**/.build/
+**/dist/
+**/.env
+**/src/generated/
+**/.dev-ca/
+.git/
