@@ -645,3 +645,74 @@ model VerifoneContractCurrency {
   @@index([contract_id])
   @@map("verifone_contract_currencies")
 }
+
+// ---- API credentials ---------------------------------------------------------------------------------
+// X.509 based: client certificates (mTLS, or CMS-signed requests) and attribute certificates (bearer tokens in
+// "Authorization: x509 …"), all issued by an API CA that Bakvinnsla keeps. A credential is only accepted while its
+// row here is active, which is how revocation works. See apps/web/src/api/.
+
+/// An API CA. One is active and issues new credentials; older ones stay so their credentials keep verifying.
+model ApiAuthority {
+  /// "apica_…" (new_id("api_authority"), see src/ids.ts)
+  id          String   @id
+  name        String
+  /// The CA certificate (public), PEM.
+  certificate String
+  /// PKCS#8 private key, encrypted with SETTINGS_ENCRYPTION_KEY.
+  private_key String
+  /// Subject key identifier (hex): how attribute certificates and client certificates point back at it.
+  key_id      String   @unique
+  active      Boolean  @default(true)
+  not_after   DateTime
+  created_at  DateTime @default(now())
+
+  credentials ApiCredential[]
+
+  @@map("api_authorities")
+}
+
+enum ApiCredentialKind {
+  /// A public-key certificate: mTLS and/or signed requests. The holder keeps the private key.
+  CLIENT_CERTIFICATE
+  /// An attribute certificate used as a bearer token.
+  ATTRIBUTE_CERTIFICATE
+}
+
+/// An issued API credential.
+model ApiCredential {
+  /// "apikey_…" (new_id("api_credential"), see src/ids.ts)
+  id            String            @id
+  kind          ApiCredentialKind
+  name          String
+  description   String?
+  authority_id  String
+  authority     ApiAuthority      @relation(fields: [authority_id], references: [id], onDelete: Restrict)
+  /// Holder: the subject DN (client certificates) or holder name (attribute certificates).
+  holder_dn     String
+  roles         String[]          @default([])
+  groups        String[]          @default([])
+  /// Who it's for: our API's identifier(s), e.g. https://arctictern.is/api.
+  audience      String[]          @default([])
+  /// Serial (hex, no leading zeros) and SHA-256 of the DER: how a presented credential is found.
+  serial        String            @unique
+  fingerprint   String            @unique
+  /// Client certificates: subject key identifier (hex, for CMS signers identified by SKI) and the certificate
+  /// itself (public). Attribute certificates are bearer secrets, so only their fingerprint is kept.
+  key_id        String?           @unique
+  certificate   String?
+  /// "generated" (key made here, handed over once) or "csr" (key never left the client).
+  key_source    String?
+  allow_mtls    Boolean           @default(false)
+  allow_signed  Boolean           @default(false)
+  not_before    DateTime
+  not_after     DateTime
+  revoked_at    DateTime?
+  last_used_at  DateTime?
+  /// "mtls", "signed" or "bearer".
+  last_used_via String?
+  created_at    DateTime          @default(now())
+  created_by    String?
+
+  @@index([authority_id])
+  @@map("api_credentials")
+}

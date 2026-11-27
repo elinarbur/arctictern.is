@@ -188,6 +188,23 @@
         }
     });
 
+    // ---- Download buttons: save a text field's contents as a file (<button data-download="client.key" data-download-from="#id">) ----
+
+    document.addEventListener("click", (e) => {
+        const button = closest(e.target, "[data-download]");
+        if (!button) return;
+        const source = document.querySelector(button.dataset.downloadFrom);
+        if (!source) return;
+        const blob = new Blob([source.value ?? source.textContent], { type: "application/x-pem-file" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = button.dataset.download;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+
     // ---- File inputs: show the chosen file's name ------------------------------------------------
 
     document.addEventListener("change", (e) => {

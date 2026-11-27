@@ -9,6 +9,7 @@ import { services_router } from "@/src/routers/services";
 import { user_sites_router } from "@/src/routers/user-sites";
 import { web_services_router } from "@/src/routers/web-services";
 import { hook_receiver } from "@/src/webhooks/receiver";
+import { api_router } from "@/src/api/router";
 import { randomUUID } from "crypto";
 import express, { Request, Response } from "express";
 import { statSync } from "fs";
@@ -34,6 +35,8 @@ app.set("trust proxy", 1);
 
 // Webhook explorer's public URLs: before the body parsers, so bodies are recorded exactly as sent.
 app.use("/hook", hook_receiver);
+// The API (src/api/): also before the body parsers, since signed requests sign the raw body.
+app.use("/api", api_router);
 
 app.use(express.json());
 app.use(express.urlencoded());

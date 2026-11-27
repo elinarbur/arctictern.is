@@ -1,4 +1,5 @@
 import { billing_text } from "./portal-billing";
+import { api_text } from "./portal-api";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
 
@@ -645,6 +646,7 @@ export const is = {
         invoices: billing_text.is.invoices,
         settings: settings_text.is,
         dns: dns_text.is,
+        api_keys: api_text.is,
         tools: {
             nav: { webhooks: "Vefkrókar" },
         },

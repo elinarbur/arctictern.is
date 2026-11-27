@@ -1,7 +1,8 @@
 import * as payday from "@/src/billing/payday";
 import { CURRENCY_EXPONENT, type Currency } from "@/src/payments/types";
 import { contract_config, create_jwt, DEFAULT_API_BASE, VERIFONE_ENVIRONMENTS } from "@/src/payments/verifone";
-import { portal_component } from "@/src/portal/component";
+import { api_keys_router } from "@/src/portal/api-keys";
+import { settings_page } from "@/src/portal/settings-nav";
 import { h, list, optional, text } from "@/src/portal/forms";
 import { hint, secrets_available } from "@/src/settings/secrets";
 import {
@@ -34,15 +35,7 @@ import express, { Request, Response } from "express";
  * Bakvinnsla can change these for now; this is where a role/claim check goes later.
  */
 
-const component = portal_component(
-    "settings",
-    "/stillingar",
-    [
-        { key: "payday", path: "/payday" },
-        { key: "verifone", path: "/verifone" },
-    ],
-    (t) => t.portal.settings.nav,
-);
+const component = settings_page;
 
 const CURRENCIES = Object.keys(CURRENCY_EXPONENT) as Currency[];
 
@@ -420,5 +413,7 @@ router.post(
         res.redirect(res.locals.url(`${res.locals.settings_base}/verifone`));
     }),
 );
+
+router.use("/api", api_keys_router);
 
 export const settings_component = router;

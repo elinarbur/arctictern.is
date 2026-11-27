@@ -1,0 +1,24 @@
+<%# How to call the API with a credential. include('examples', { credential, token }) — token only right after issuing. %>
+<% const a = t.portal.api_keys; const mtls_url = public_api.replace(/^https?:\/\/(?!localhost)([^/]+)/, 'https://mtls.$1'); %>
+<% const pre = "overflow-x-auto bg-gray-50 px-4 py-3 font-mono text-xs leading-5 whitespace-pre"; %>
+<div class="space-y-4 text-sm">
+    <% if (credential.kind === 'CLIENT_CERTIFICATE') { %>
+    <% if (credential.allow_mtls) { %>
+    <div>
+        <p class="mb-1.5 text-xs font-medium text-black/60"><%= a.examples.mtls %></p>
+        <pre class="<%= pre %>">curl --cert client.pem --key client.key <%= mtls_url %>/whoami</pre>
+    </div>
+    <% } %>
+    <% if (credential.allow_signed) { %>
+    <div>
+        <p class="mb-1.5 text-xs font-medium text-black/60"><%= a.examples.signed %></p>
+        <pre class="<%= pre %>">pnpm api:request --cert client.pem --key client.key <%= public_api %>/whoami</pre>
+    </div>
+    <% } %>
+    <% } else { %>
+    <div>
+        <p class="mb-1.5 text-xs font-medium text-black/60"><%= a.examples.bearer %></p>
+        <pre class="<%= pre %>">curl -H "Authorization: x509 <%= token || '<lykill>' %>" <%= public_api %>/whoami</pre>
+    </div>
+    <% } %>
+</div>

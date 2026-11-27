@@ -54,6 +54,10 @@ export const ID_PREFIXES = {
     verifone_credential: "vfcred",
     /** verifone_contracts: acquiring setups per currency */
     verifone_contract: "vfcon",
+    /** api_authorities: CAs that issue API credentials */
+    api_authority: "apica",
+    /** api_credentials: API keys (client certificates and attribute certificates) */
+    api_credential: "apikey",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;

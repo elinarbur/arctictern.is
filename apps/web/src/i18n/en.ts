@@ -1,5 +1,6 @@
 import type { Dictionary } from "./is";
 import { billing_text } from "./portal-billing";
+import { api_text } from "./portal-api";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
 
@@ -645,6 +646,7 @@ export const en: Dictionary = {
         invoices: billing_text.en.invoices,
         settings: settings_text.en,
         dns: dns_text.en,
+        api_keys: api_text.en,
         tools: {
             nav: { webhooks: "Webhooks" },
         },

@@ -1602,6 +1602,9 @@
   .has-\[\:checked\]\:bg-black:has(:is(:checked)) {
     background-color: var(--color-black);
   }
+  .has-\[\:checked\]\:bg-yellow-50:has(:is(:checked)) {
+    background-color: var(--color-yellow-50);
+  }
   .has-\[\:checked\]\:text-gray-100:has(:is(:checked)) {
     color: var(--color-gray-100);
   }

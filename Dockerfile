@@ -10,6 +10,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json /repo/
 COPY apps/web/package.json /repo/apps/web/
 COPY apps/auth/package.json /repo/apps/auth/
 COPY packages/db/package.json /repo/packages/db/
+COPY packages/x509/package.json /repo/packages/x509/
 RUN pnpm install --frozen-lockfile
 COPY . /repo
 # The web app and the workspace packages it depends on (@arctictern/db: prisma generate + tsc)
