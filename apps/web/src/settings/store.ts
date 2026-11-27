@@ -1,8 +1,7 @@
-import { db } from "@arctictern/db";
+import { db, is_id, new_id } from "@arctictern/db";
 import { demo_mode } from "@/src/payments/store";
 import { CURRENCY_EXPONENT, type Currency } from "@/src/payments/types";
 import { decrypt, encrypt } from "@/src/settings/secrets";
-import { randomUUID } from "crypto";
 
 /**
  * Integration settings set in Bakvinnsla: the Payday connection, and Verifone credentials and contracts.
@@ -106,6 +105,7 @@ export const list_credentials = async (): Promise<CredentialRecord[]> => {
 };
 
 export const get_credential = async (id: string): Promise<CredentialRecord | null> => {
+    if (!is_id(id, "verifone_credential")) return null;
     if (demo_mode()) return demo.credentials.find((c) => c.id === id) ?? null;
     return db().verifoneCredential.findUnique({ where: { id } }).catch(() => null);
 };
@@ -114,7 +114,7 @@ export const credential_api_key = (c: CredentialRecord) => decrypt(c.api_key, PU
 
 export const create_credential = async (input: CredentialInput, by: string | null): Promise<CredentialRecord> => {
     if (!input.api_key) throw new Error("api_key is required");
-    const data = { id: randomUUID(), name: input.name, user_id: input.user_id, api_base: input.api_base, api_key: encrypt(input.api_key, PURPOSE.verifone), updated_by: by };
+    const data = { id: new_id("verifone_credential"), name: input.name, user_id: input.user_id, api_base: input.api_base, api_key: encrypt(input.api_key, PURPOSE.verifone), updated_by: by };
     let created: CredentialRecord;
     if (demo_mode()) {
         const now = new Date();
@@ -166,6 +166,7 @@ export const list_contracts = async (): Promise<ContractRecord[]> => {
 };
 
 export const get_contract = async (id: string): Promise<ContractRecord | null> => {
+    if (!is_id(id, "verifone_contract")) return null;
     if (demo_mode()) return demo.contracts.find((c) => c.id === id) ?? null;
     const row = await db()
         .verifoneContract.findUnique({ where: { id }, include: { currencies: true } })
@@ -203,7 +204,7 @@ const set_currencies = async (id: string, currencies: Currency[]) => {
 
 export const create_contract = async (input: ContractInput, by: string | null): Promise<ContractRecord> => {
     const { currencies, ...fields } = input;
-    const id = randomUUID();
+    const id = new_id("verifone_contract");
     if (demo_mode()) {
         const now = new Date();
         demo.contracts.push({ ...fields, id, currencies: [], updated_by: by, created_at: now, updated_at: now });

@@ -1,8 +1,7 @@
 import { billing_demo } from "@/src/billing/demo";
 import type { ContactInput, ContactRecord, CustomerInput, CustomerRecord, LinkRecord } from "@/src/billing/types";
-import { db } from "@arctictern/db";
+import { db, is_id, new_id } from "@arctictern/db";
 import { demo_mode } from "@/src/payments/store";
-import { randomUUID } from "crypto";
 
 /**
  * Customers and contacts. Postgres via Prisma, or the in-memory sample data in demo mode (src/billing/demo.ts).
@@ -44,6 +43,7 @@ export const search_customers = (customers: CustomerRecord[], q: string) =>
     q ? customers.filter((c) => matches(q, c.name, c.kennitala, c.email, c.city, String(c.number), c.vat_number)) : customers;
 
 export const get_customer = async (id: string): Promise<CustomerRecord | null> => {
+    if (!is_id(id, "customer")) return null;
     if (demo_mode()) return billing_demo().customers.find((c) => c.id === id) ?? null;
     return db().customer.findUnique({ where: { id } }).catch(() => null);
 };
@@ -106,7 +106,7 @@ export const create_customer = async (input: CustomerInput): Promise<CustomerRec
         const now = new Date();
         const customer: CustomerRecord = {
             ...input,
-            id: randomUUID(),
+            id: new_id("customer"),
             number: data.next_customer_number++,
             archived_at: null,
             payday_id: null,
@@ -118,7 +118,7 @@ export const create_customer = async (input: CustomerInput): Promise<CustomerRec
         return customer;
     }
     try {
-        return await db().customer.create({ data: input });
+        return await db().customer.create({ data: { id: new_id("customer"), ...input } });
     } catch (err) {
         if (is_unique_violation(err)) throw new DuplicateKennitalaError();
         throw err;
@@ -179,6 +179,7 @@ export const search_contacts = (contacts: ContactRecord[], q: string) =>
     q ? contacts.filter((c) => matches(q, c.name, c.email, c.phone, c.title)) : contacts;
 
 export const get_contact = async (id: string): Promise<ContactRecord | null> => {
+    if (!is_id(id, "contact")) return null;
     if (demo_mode()) return billing_demo().contacts.find((c) => c.id === id) ?? null;
     return db().contact.findUnique({ where: { id } }).catch(() => null);
 };
@@ -186,11 +187,11 @@ export const get_contact = async (id: string): Promise<ContactRecord | null> => 
 export const create_contact = async (input: ContactInput): Promise<ContactRecord> => {
     if (demo_mode()) {
         const now = new Date();
-        const contact: ContactRecord = { ...input, id: randomUUID(), created_at: now, updated_at: now };
+        const contact: ContactRecord = { ...input, id: new_id("contact"), created_at: now, updated_at: now };
         billing_demo().contacts.push(contact);
         return contact;
     }
-    return db().contact.create({ data: input });
+    return db().contact.create({ data: { id: new_id("contact"), ...input } });
 };
 
 export const update_contact = async (id: string, input: ContactInput) => {

@@ -18,15 +18,18 @@ enum Currency {
   SEK
 }
 
-/// A "pay by link" request. The id is the public, unguessable part of the URL (/greida/<id>).
+/// A "pay by link" request.
 model PaymentLink {
+  /// "plink_…" (new_id("payment_link"), see src/ids.ts)
   id          String    @id
+  /// The public, unguessable part of the payment page URL (/greida/<token>).
+  token       String    @unique
   title       String
   description String?
   /// Minor units of `currency` (ISK has none, so 12900 = 12.900 kr.)
   amount      Int
   currency    Currency  @default(ISK)
-  /// Shown to the payer and sent to Verifone as merchant_reference. Falls back to the link id.
+  /// Shown to the payer and sent to Verifone as merchant_reference. Falls back to the link token.
   reference   String?
   /// Prefills the email field on the payment page.
   email       String?
@@ -57,7 +60,8 @@ enum PaymentStatus {
 
 /// One attempt at paying something. A payable can have many failed attempts and (normally) one AUTHORIZED.
 model Payment {
-  id                 String        @id @default(uuid())
+  /// "pay_…" (new_id("payment"), see src/ids.ts)
+  id                 String        @id
   /// What was being paid: "link" (payment_link_id is set) or, later, "invoice".
   payable_kind       String
   payable_id         String
@@ -110,7 +114,8 @@ enum AttachmentKind {
 
 /// A file kept with a payment link (invoice PDF) or a payment (receipt). Stored in the database; files are small.
 model Attachment {
-  id              String         @id @default(uuid())
+  /// "att_…" (new_id("attachment"), see src/ids.ts)
+  id              String         @id
   kind            AttachmentKind
   filename        String
   content_type    String
@@ -133,7 +138,8 @@ model Attachment {
 
 /// An IP prefix (network), e.g. 10.20.1.0/24 or 2001:db8:1000:20::/64. Prefixes nest by containment.
 model Prefix {
-  id          String    @id @default(uuid())
+  /// "net_…" (new_id("ip_prefix"), see src/ids.ts)
+  id          String    @id
   /// Canonical CIDR with host bits cleared (see apps/web/src/dcim/ip.ts).
   prefix      String    @unique
   description String?
@@ -157,7 +163,8 @@ enum IpAddressStatus {
 
 /// One IP address, kept with the most specific prefix that contained it when it was created.
 model IpAddress {
-  id          String          @id @default(uuid())
+  /// "ip_…" (new_id("ip_address"), see src/ids.ts)
+  id          String          @id
   /// Canonical address without a mask (RFC 5952 for IPv6). Unique: there are no VRFs.
   address     String          @unique
   prefix_id   String
@@ -185,7 +192,8 @@ enum VirtualMachineStatus {
 }
 
 model VirtualMachine {
-  id           String               @id @default(uuid())
+  /// "vm_…" (new_id("virtual_machine"), see src/ids.ts)
+  id           String               @id
   name         String               @unique
   description  String?
   /// Free text: Proxmox VM ID and node name.
@@ -204,7 +212,8 @@ model VirtualMachine {
 
 /// A URL that records whatever is sent to it: /hook/<token>.
 model WebhookEndpoint {
-  id         String   @id @default(uuid())
+  /// "hook_…" (new_id("webhook_endpoint"), see src/ids.ts)
+  id         String   @id
   /// The unguessable part of the public URL.
   token      String   @unique
   name       String?
@@ -226,7 +235,8 @@ model WebhookEndpoint {
 
 /// One request received on a webhook URL, kept as close to what arrived as possible.
 model WebhookRequest {
-  id           String          @id @default(uuid())
+  /// "hookreq_…" (new_id("webhook_request"), see src/ids.ts)
+  id           String          @id
   endpoint_id  String
   endpoint     WebhookEndpoint @relation(fields: [endpoint_id], references: [id], onDelete: Cascade)
   method       String
@@ -251,7 +261,8 @@ model WebhookRequest {
 
 /// A company or person we do business with. Customers nest: a subsidiary has its parent as `parent`.
 model Customer {
-  id                       String     @id @default(uuid())
+  /// "cus_…" (new_id("customer"), see src/ids.ts)
+  id                       String     @id
   /// Short number for people (shown as e.g. 1004). Ours; Payday numbers its customers separately.
   number                   Int        @unique @default(autoincrement())
   name                     String
@@ -303,7 +314,8 @@ model Customer {
 
 /// A person at one or more customers.
 model Contact {
-  id         String   @id @default(uuid())
+  /// "con_…" (new_id("contact"), see src/ids.ts)
+  id         String   @id
   name       String
   email      String?
   phone      String?
@@ -354,7 +366,8 @@ enum InvoiceNumberSource {
 }
 
 model Invoice {
-  id               String               @id @default(uuid())
+  /// "inv_…" (new_id("invoice"), see src/ids.ts)
+  id               String               @id
   number           Int?
   number_source    InvoiceNumberSource?
   status           InvoiceStatus        @default(DRAFT)
@@ -413,7 +426,8 @@ model Invoice {
 }
 
 model InvoiceLine {
-  id               String  @id @default(uuid())
+  /// "invl_…" (new_id("invoice_line"), see src/ids.ts)
+  id               String  @id
   invoice_id       String
   invoice          Invoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
   position         Int
@@ -455,7 +469,8 @@ model PaydaySettings {
 
 /// A Verifone API user: user id + API key, for one Verifone environment.
 model VerifoneCredential {
-  id         String   @id @default(uuid())
+  /// "vfcred_…" (new_id("verifone_credential"), see src/ids.ts)
+  id         String   @id
   name       String
   user_id    String
   /// Encrypted.
@@ -474,7 +489,8 @@ model VerifoneCredential {
 /// An acquiring setup: the contracts and keys card payments in its currencies go through, and the credential used to
 /// call Verifone.
 model VerifoneContract {
-  id                        String             @id @default(uuid())
+  /// "vfcon_…" (new_id("verifone_contract"), see src/ids.ts)
+  id                        String             @id
   name                      String
   payment_provider_contract String
   threeds_contract_id       String

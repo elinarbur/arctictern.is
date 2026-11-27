@@ -1,5 +1,5 @@
 import { deploy_env } from "@/src/portal/auth/deploy-env";
-import { db, Prisma } from "@arctictern/db";
+import { db, is_id, new_id, Prisma } from "@arctictern/db";
 import { CURRENCY_EXPONENT, type Currency } from "@/src/payments/types";
 import { randomBytes, randomUUID } from "crypto";
 
@@ -16,6 +16,8 @@ export type LinkStatus = "open" | "paid" | "expired";
 
 export type LinkRecord = {
     id: string;
+    /** The public, unguessable part of the payment page URL: /greida/<token>. */
+    token: string;
     title: string;
     description: string | null;
     amount: number;
@@ -101,10 +103,10 @@ export type NewLink = {
 export const link_status = (link: Pick<LinkRecord, "paid_at" | "expires_at">, now = new Date()): LinkStatus =>
     link.paid_at ? "paid" : link.expires_at && link.expires_at <= now ? "expired" : "open";
 
-/** Link ids are the only thing protecting a link, so keep them long and random. */
-export const LINK_ID = /^[A-Za-z0-9]{16,64}$/;
+/** Link tokens are the only thing protecting a payment page, so keep them long and random. */
+export const LINK_TOKEN = /^[A-Za-z0-9]{16,64}$/;
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-export const new_link_id = (length = 20) =>
+export const new_link_token = (length = 20) =>
     Array.from(randomBytes(length), (b) => ALPHABET[b % ALPHABET.length]).join("");
 
 /** "49.90" EUR -> 4990, "129000" ISK -> 129000. null if it isn't a valid positive amount for the currency. */
@@ -182,7 +184,8 @@ const demo = (() => {
 
     const seed = () => {
         const make = (l: Partial<LinkRecord> & Pick<LinkRecord, "title" | "amount">, created: number): LinkRecord => ({
-            id: new_link_id(),
+            id: new_id("payment_link"),
+            token: new_link_token(),
             description: null,
             currency: "ISK",
             reference: null,
@@ -221,9 +224,9 @@ const demo = (() => {
                 : null;
 
             return {
-                id: randomUUID(),
+                id: new_id("payment"),
                 payable_kind: "link",
-                payable_id: link.id,
+                payable_id: link.token,
                 payment_link_id: link.id,
                 status,
                 amount: link.amount,
@@ -252,7 +255,7 @@ const demo = (() => {
         const file = (kind: AttachmentKind, filename: string, lines: string[], owner: { link?: LinkRecord; payment?: PaymentRecord }) => {
             const data = sample_pdf(lines);
             attachments.push({
-                id: randomUUID(),
+                id: new_id("attachment"),
                 kind,
                 filename,
                 content_type: "application/pdf",
@@ -291,14 +294,22 @@ export const list_links = async (): Promise<LinkRecord[]> => {
 };
 
 export const get_link = async (id: string): Promise<LinkRecord | null> => {
-    if (!LINK_ID.test(id)) return null;
+    if (!is_id(id, "payment_link")) return null;
     if (demo_mode()) return demo.all().links.find((l) => l.id === id) ?? null;
     return db().paymentLink.findUnique({ where: { id } });
 };
 
+/** The link a payment page URL (/greida/<token>) belongs to. */
+export const get_link_by_token = async (token: string): Promise<LinkRecord | null> => {
+    if (!LINK_TOKEN.test(token)) return null;
+    if (demo_mode()) return demo.all().links.find((l) => l.token === token) ?? null;
+    return db().paymentLink.findUnique({ where: { token } });
+};
+
 export const create_link = async (input: NewLink): Promise<LinkRecord> => {
     const data = {
-        id: new_link_id(),
+        id: new_id("payment_link"),
+        token: new_link_token(),
         title: input.title,
         description: input.description || null,
         amount: input.amount,
@@ -378,7 +389,7 @@ export const list_attachments = async (filter: { link_ids?: string[]; payment_id
 };
 
 export const get_attachment = async (id: string) => {
-    if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+    if (!is_id(id, "attachment")) return null;
     if (demo_mode()) return demo.all().attachments.find((a) => a.id === id) ?? null;
     const row = await db().attachment.findUnique({ where: { id } });
     return row ? { ...row, data: Buffer.from(row.data) } : null;
@@ -402,13 +413,13 @@ export const add_attachment = async (input: {
     };
 
     if (demo_mode()) {
-        const row = { id: randomUUID(), ...meta, created_at: new Date(), data: input.data };
+        const row = { id: new_id("attachment"), ...meta, created_at: new Date(), data: input.data };
         demo.all().attachments.push(row);
         const { data, ...rest } = row;
         return rest;
     }
 
-    return db().attachment.create({ data: { ...meta, data: new Uint8Array(input.data) }, select: ATTACHMENT_META });
+    return db().attachment.create({ data: { id: new_id("attachment"), ...meta, data: new Uint8Array(input.data) }, select: ATTACHMENT_META });
 };
 
 /** Paid totals are per currency, since they can't be summed across currencies. */

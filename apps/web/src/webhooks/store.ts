@@ -1,7 +1,7 @@
-import { db, Prisma } from "@arctictern/db";
+import { db, is_id, new_id, Prisma } from "@arctictern/db";
 import { demo_mode } from "@/src/payments/store";
 import { DEFAULT_RESPONSE, type ResponseConfig } from "@/src/webhooks/response";
-import { randomBytes, randomUUID } from "crypto";
+import { randomBytes } from "crypto";
 import { EventEmitter } from "events";
 
 /**
@@ -44,7 +44,6 @@ export type NewRequest = Omit<RequestRecord, "id" | "endpoint_id" | "received_at
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 const new_token = () => Array.from(randomBytes(24), (b) => ALPHABET[b % ALPHABET.length]).join("");
 export const TOKEN = /^[A-Za-z0-9]{24}$/;
-const UUID = /^[0-9a-f-]{36}$/;
 
 type EndpointRow = Prisma.WebhookEndpointGetPayload<object>;
 
@@ -87,7 +86,7 @@ const demo = (() => {
     const seed = () => {
         const now = Date.now();
         const ep = (name: string, minutes: number, extra: Partial<EndpointRecord> = {}): EndpointRecord => ({
-            id: randomUUID(),
+            id: new_id("webhook_endpoint"),
             token: new_token(),
             name,
             created_at: new Date(now - minutes * 60_000),
@@ -104,7 +103,7 @@ const demo = (() => {
         ];
 
         const req = (e: EndpointRecord, minutes: number, method: string, url: string, headers: [string, string][], body: string): RequestRecord => ({
-            id: randomUUID(),
+            id: new_id("webhook_request"),
             endpoint_id: e.id,
             method,
             url: `/hook/${e.token}${url}`,
@@ -175,7 +174,7 @@ export const list_endpoints = async () => {
 };
 
 export const get_endpoint = async (id: string): Promise<EndpointRecord | null> => {
-    if (!UUID.test(id)) return null;
+    if (!is_id(id, "webhook_endpoint")) return null;
     if (demo_mode()) return demo.get().endpoints.find((e) => e.id === id) ?? null;
     const row = await db().webhookEndpoint.findUnique({ where: { id } });
     return row ? from_endpoint_row(row) : null;
@@ -191,11 +190,11 @@ export const get_endpoint_by_token = async (token: string): Promise<EndpointReco
 export const create_endpoint = async (name: string | null): Promise<EndpointRecord> => {
     const token = new_token();
     if (demo_mode()) {
-        const row: EndpointRecord = { id: randomUUID(), token, name, created_at: new Date(), enabled: true, response: { ...DEFAULT_RESPONSE } };
+        const row: EndpointRecord = { id: new_id("webhook_endpoint"), token, name, created_at: new Date(), enabled: true, response: { ...DEFAULT_RESPONSE } };
         demo.get().endpoints.push(row);
         return row;
     }
-    return from_endpoint_row(await db().webhookEndpoint.create({ data: { token, name, ...to_endpoint_columns(DEFAULT_RESPONSE) } }));
+    return from_endpoint_row(await db().webhookEndpoint.create({ data: { id: new_id("webhook_endpoint"), token, name, ...to_endpoint_columns(DEFAULT_RESPONSE) } }));
 };
 
 /** Turn the URL on or off, and/or change what it answers with. */
@@ -248,7 +247,7 @@ export const list_requests = async (endpoint_id: string, limit = KEEP_REQUESTS):
 };
 
 export const get_request = async (endpoint_id: string, id: string): Promise<RequestRecord | null> => {
-    if (!UUID.test(id)) return null;
+    if (!is_id(id, "webhook_request")) return null;
     if (demo_mode()) return demo.get().requests.find((r) => r.id === id && r.endpoint_id === endpoint_id) ?? null;
     const row = await db().webhookRequest.findFirst({ where: { id, endpoint_id } });
     return row ? from_row(row) : null;
@@ -260,14 +259,14 @@ export const record_request = async (endpoint_id: string, input: NewRequest): Pr
 
     if (demo_mode()) {
         const d = demo.get();
-        saved = { id: randomUUID(), endpoint_id, received_at: new Date(), ...input };
+        saved = { id: new_id("webhook_request"), endpoint_id, received_at: new Date(), ...input };
         d.requests.push(saved);
         const mine = d.requests.filter((r) => r.endpoint_id === endpoint_id).sort((a, b) => +b.received_at - +a.received_at);
         const drop = new Set(mine.slice(KEEP_REQUESTS).map((r) => r.id));
         if (drop.size) d.requests = d.requests.filter((r) => !drop.has(r.id));
     } else {
         const row = await db().webhookRequest.create({
-            data: { endpoint_id, ...input, headers: input.headers as Prisma.InputJsonValue, body: new Uint8Array(input.body) },
+            data: { id: new_id("webhook_request"), endpoint_id, ...input, headers: input.headers as Prisma.InputJsonValue, body: new Uint8Array(input.body) },
         });
         saved = from_row(row);
         const old = await db().webhookRequest.findMany({

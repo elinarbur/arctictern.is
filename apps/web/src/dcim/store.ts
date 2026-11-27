@@ -1,7 +1,6 @@
-import { db } from "@arctictern/db";
+import { db, is_id, new_id } from "@arctictern/db";
 import { compare_ips, contains, parse_cidr, parse_ip, type Cidr, type Ip } from "@/src/dcim/ip";
 import { demo_mode } from "@/src/payments/store";
-import { randomUUID } from "crypto";
 
 /**
  * DCIM data: prefixes, IP addresses and virtual machines. Postgres via Prisma, or (outside production with no
@@ -68,7 +67,7 @@ const demo = (() => {
         const now = Date.now();
         const at = (days: number) => new Date(now - days * 86400_000);
         const p = (prefix: string, description: string | null, vlan: number | null, gateway: string | null, days: number): PrefixRecord => ({
-            id: randomUUID(),
+            id: new_id("ip_prefix"),
             prefix,
             description,
             vlan,
@@ -85,7 +84,7 @@ const demo = (() => {
         ];
 
         const v = (name: string, vmid: string, node: string, status: VmStatus, description: string | null, days: number): VmRecord => ({
-            id: randomUUID(),
+            id: new_id("virtual_machine"),
             name,
             description,
             proxmox_vmid: vmid,
@@ -102,7 +101,7 @@ const demo = (() => {
         ];
 
         const a = (address: string, prefix: PrefixRecord, vm: VmRecord | null, extra: Partial<AddressRecord> = {}): AddressRecord => ({
-            id: randomUUID(),
+            id: new_id("ip_address"),
             address,
             prefix_id: prefix.id,
             status: "ACTIVE",
@@ -152,7 +151,7 @@ export const list_prefixes = async () => {
 };
 
 export const get_prefix = async (id: string): Promise<PrefixRecord | null> => {
-    if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+    if (!is_id(id, "ip_prefix")) return null;
     if (demo_mode()) return demo.get().prefixes.find((p) => p.id === id) ?? null;
     return db().prefix.findUnique({ where: { id } });
 };
@@ -160,11 +159,11 @@ export const get_prefix = async (id: string): Promise<PrefixRecord | null> => {
 export const create_prefix = async (input: PrefixInput): Promise<PrefixRecord> => {
     if (demo_mode()) {
         if (demo.get().prefixes.some((p) => p.prefix === input.prefix)) throw new DuplicateError();
-        const row = { id: randomUUID(), ...input, created_at: new Date() };
+        const row = { id: new_id("ip_prefix"), ...input, created_at: new Date() };
         demo.get().prefixes.push(row);
         return row;
     }
-    return guard(() => db().prefix.create({ data: input }));
+    return guard(() => db().prefix.create({ data: { id: new_id("ip_prefix"), ...input } }));
 };
 
 export const update_prefix = async (id: string, input: PrefixInput) => {
@@ -199,7 +198,7 @@ export const list_addresses = async (filter: { vm_id?: string } = {}) => {
 };
 
 export const get_address = async (id: string): Promise<AddressRecord | null> => {
-    if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+    if (!is_id(id, "ip_address")) return null;
     if (demo_mode()) return demo.get().addresses.find((a) => a.id === id) ?? null;
     return db().ipAddress.findUnique({ where: { id } });
 };
@@ -207,11 +206,11 @@ export const get_address = async (id: string): Promise<AddressRecord | null> => 
 export const create_address = async (input: AddressInput): Promise<AddressRecord> => {
     if (demo_mode()) {
         if (demo.get().addresses.some((a) => a.address === input.address)) throw new DuplicateError();
-        const row = { id: randomUUID(), ...input, created_at: new Date() };
+        const row = { id: new_id("ip_address"), ...input, created_at: new Date() };
         demo.get().addresses.push(row);
         return row;
     }
-    return guard(() => db().ipAddress.create({ data: input }));
+    return guard(() => db().ipAddress.create({ data: { id: new_id("ip_address"), ...input } }));
 };
 
 export const update_address = async (id: string, input: Partial<AddressInput>) => {
@@ -241,7 +240,7 @@ export const list_vms = async (): Promise<VmRecord[]> => {
 };
 
 export const get_vm = async (id: string): Promise<VmRecord | null> => {
-    if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+    if (!is_id(id, "virtual_machine")) return null;
     if (demo_mode()) return demo.get().vms.find((v) => v.id === id) ?? null;
     return db().virtualMachine.findUnique({ where: { id } });
 };
@@ -249,11 +248,11 @@ export const get_vm = async (id: string): Promise<VmRecord | null> => {
 export const create_vm = async (input: VmInput): Promise<VmRecord> => {
     if (demo_mode()) {
         if (demo.get().vms.some((v) => v.name === input.name)) throw new DuplicateError();
-        const row = { id: randomUUID(), ...input, created_at: new Date() };
+        const row = { id: new_id("virtual_machine"), ...input, created_at: new Date() };
         demo.get().vms.push(row);
         return row;
     }
-    return guard(() => db().virtualMachine.create({ data: input }));
+    return guard(() => db().virtualMachine.create({ data: { id: new_id("virtual_machine"), ...input } }));
 };
 
 export const update_vm = async (id: string, input: VmInput) => {

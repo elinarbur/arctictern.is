@@ -1,9 +1,9 @@
 import { billing_demo } from "@/src/billing/demo";
 import { invoice_totals, line_amounts } from "@/src/billing/money";
 import type { InvoiceInput, InvoiceRecord, InvoiceStatus, LineRecord, NumberSource } from "@/src/billing/types";
-import { db, type Prisma } from "@arctictern/db";
+import { db, is_id, new_id, type Prisma } from "@arctictern/db";
 import { demo_mode } from "@/src/payments/store";
-import { randomBytes, randomUUID } from "crypto";
+import { randomBytes } from "crypto";
 
 /** Invoices and their lines. Postgres via Prisma, or the in-memory sample data in demo mode (src/billing/demo.ts). */
 
@@ -38,7 +38,7 @@ const by_newest = (a: InvoiceRecord, b: InvoiceRecord) =>
 
 /** Lines with their amounts, and the invoice totals, from what was typed in. */
 const priced = (input: InvoiceInput) => {
-    const lines = input.lines.map((l, i) => ({ ...l, position: i + 1, ...line_amounts(l) }));
+    const lines = input.lines.map((l, i) => ({ ...l, id: new_id("invoice_line"), position: i + 1, ...line_amounts(l) }));
     return { lines, totals: invoice_totals(input.lines) };
 };
 
@@ -57,6 +57,7 @@ export const list_invoices = async (filter: { customer_ids?: Set<string> } = {})
 };
 
 export const get_invoice = async (id: string): Promise<InvoiceRecord | null> => {
+    if (!is_id(id, "invoice")) return null;
     if (demo_mode()) return billing_demo().invoices.find((i) => i.id === id) ?? null;
     const row = await db()
         .invoice.findUnique({ where: { id }, include: { lines: true } })
@@ -80,7 +81,7 @@ export const create_invoice = async (input: InvoiceInput): Promise<InvoiceRecord
         const invoice: InvoiceRecord = {
             ...fields,
             ...totals,
-            id: randomUUID(),
+            id: new_id("invoice"),
             number: null,
             number_source: null,
             status: "DRAFT",
@@ -96,14 +97,14 @@ export const create_invoice = async (input: InvoiceInput): Promise<InvoiceRecord
             payday_error: null,
             created_at: now,
             updated_at: now,
-            lines: lines.map((l) => ({ ...l, id: randomUUID() })),
+            lines,
         };
         billing_demo().invoices.push(invoice);
         return invoice;
     }
 
     const row = await db().invoice.create({
-        data: { ...fields, ...totals, lines: { create: lines } },
+        data: { id: new_id("invoice"), ...fields, ...totals, lines: { create: lines } },
         include: { lines: true },
     });
     return from_db(row);
@@ -117,7 +118,7 @@ export const update_draft = async (id: string, input: InvoiceInput) => {
     if (demo_mode()) {
         const invoice = billing_demo().invoices.find((i) => i.id === id);
         if (!invoice || invoice.status !== "DRAFT") return false;
-        Object.assign(invoice, fields, totals, { lines: lines.map((l) => ({ ...l, id: randomUUID() })), updated_at: new Date() });
+        Object.assign(invoice, fields, totals, { lines, updated_at: new Date() });
         return true;
     }
 

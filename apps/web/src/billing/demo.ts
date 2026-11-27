@@ -10,7 +10,8 @@ import {
     type LinkRecord,
 } from "@/src/billing/types";
 import type { Currency } from "@/src/payments/types";
-import { randomUUID } from "crypto";
+import { new_id } from "@arctictern/db";
+import { randomBytes } from "crypto";
 
 /**
  * In-memory customers, contacts and invoices for demo mode (no DATABASE_URL outside production, as for payments).
@@ -40,7 +41,7 @@ const seed = (): BillingData => {
     let number = 1001;
 
     const customer = (fields: Partial<CustomerRecord> & Pick<CustomerRecord, "name">, days: number): CustomerRecord => ({
-        id: randomUUID(),
+        id: new_id("customer"),
         number: number++,
         kennitala: null,
         vat_number: null,
@@ -180,7 +181,7 @@ const seed = (): BillingData => {
     const customers = [nordurljos, fjarskipti, gagnaver, lundi, isbjorn, fjord, person, prent];
 
     const contact = (name: string, title: string | null, email: string | null, phone: string | null, days: number): ContactRecord => ({
-        id: randomUUID(),
+        id: new_id("contact"),
         name,
         title,
         email,
@@ -225,10 +226,10 @@ const seed = (): BillingData => {
         currency: Currency = c.currency,
     ): InvoiceRecord => {
         const invoice_date = add_days(day0, -(issued_days_ago ?? 0));
-        const with_amounts = lines.map((l, i) => ({ id: randomUUID(), position: i + 1, ...l, ...line_amounts(l) }));
+        const with_amounts = lines.map((l, i) => ({ id: new_id("invoice_line"), position: i + 1, ...l, ...line_amounts(l) }));
         const issued = issued_days_ago !== null && status !== "DRAFT";
         return {
-            id: randomUUID(),
+            id: new_id("invoice"),
             number: issued ? local_number++ : null,
             number_source: issued ? "LOCAL" : null,
             status,
@@ -248,7 +249,7 @@ const seed = (): BillingData => {
             payment_method: null,
             payday_payment_type_id: null,
             cancelled_date: null,
-            pay_token: issued ? randomUUID().replace(/-/g, "") : null,
+            pay_token: issued ? randomBytes(18).toString("base64url").replace(/[-_]/g, "x") : null,
             payday_id: null,
             payday_synced_at: null,
             payday_pending: false,

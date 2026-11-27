@@ -1,4 +1,4 @@
-<% const tp = t.portal.payments; const pay = pay_url(link.id); %>
+<% const tp = t.portal.payments; const pay = pay_url(link.token); %>
 <%- include('../partials/top', { page_title: link.title }) %>
 
 <a href="<%= url(component_base + '/hlekkir') %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">

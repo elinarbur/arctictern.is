@@ -1,4 +1,4 @@
-import { db, Prisma } from "@arctictern/db";
+import { db, is_id, new_id, Prisma } from "@arctictern/db";
 import { COUNTRY_CODES } from "@/src/payments/countries";
 import { format_amount, type Payable } from "@/src/payments/types";
 import {
@@ -357,6 +357,7 @@ export const checkout_router = (source: PayableSource) => {
 
             const payment = await db().payment.create({
                 data: {
+                    id: new_id("payment"),
                     payable_kind: source.kind,
                     payable_id: payable.id,
                     ...(await source.payment_relation(payable.id)),
@@ -408,7 +409,7 @@ export const checkout_router = (source: PayableSource) => {
             const jwt = str(body.jwt, 20_000);
             const encrypted_card = str(body.encrypted_card, 20_000);
 
-            const payment = /^[0-9a-f-]{36}$/.test(payment_id)
+            const payment = is_id(payment_id, "payment")
                 ? await db().payment.findUnique({ where: { id: payment_id } })
                 : null;
 

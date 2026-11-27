@@ -1,13 +1,13 @@
 import { deploy_env } from "@/src/portal/auth/deploy-env";
 import type { PayableSource } from "@/src/payments/checkout";
-import { demo_mode, get_link, link_status, type LinkRecord } from "@/src/payments/store";
+import { demo_mode, get_link_by_token, link_status, type LinkRecord } from "@/src/payments/store";
 import type { Payable } from "@/src/payments/types";
 
-export { new_link_id } from "@/src/payments/store";
+export { new_link_token } from "@/src/payments/store";
 
 const to_payable = (link: LinkRecord): Payable => ({
     kind: "link",
-    id: link.id,
+    id: link.token,
     merchant_reference: link.reference ?? link.id,
     title: link.title,
     description: link.description ?? undefined,
@@ -52,13 +52,17 @@ export const payment_links: PayableSource = {
             return demo_payable(typeof req.query.state === "string" ? req.query.state : undefined);
         }
 
-        const link = await get_link(id);
+        const link = await get_link_by_token(id);
         return link ? to_payable(link) : null;
     },
 
-    payment_relation: (id) => ({ payment_link_id: id }),
+    // `token` is the payable id here (it's what's in the URL); payments point at the link's record id.
+    async payment_relation(token) {
+        const link = await get_link_by_token(token);
+        return { payment_link_id: link?.id ?? null };
+    },
 
-    async mark_paid(tx, id, at) {
-        await tx.paymentLink.updateMany({ where: { id, paid_at: null }, data: { paid_at: at } });
+    async mark_paid(tx, token, at) {
+        await tx.paymentLink.updateMany({ where: { token, paid_at: null }, data: { paid_at: at } });
     },
 };

@@ -50,6 +50,6 @@ if (expires_at && isNaN(+expires_at)) fail("--expires must be a date, e.g. 2026-
     });
 
     console.log(`${format_amount(link, "is")}  ${link.title}`);
-    console.log(`https://arctictern.is/greida/${link.id}`);
+    console.log(`https://arctictern.is/greida/${link.token}`);
     process.exit(0);
 })().catch((err) => fail(String(err)));

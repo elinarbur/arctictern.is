@@ -41,7 +41,8 @@
         if (open) {
             l.search.value = "";
             filter_launcher(l);
-            l.search.focus();
+            // Only with a mouse/trackpad: on phones focusing opens the keyboard and iOS zooms into the field.
+            if (matchMedia("(hover: hover) and (pointer: fine)").matches) l.search.focus();
         }
     };
 
