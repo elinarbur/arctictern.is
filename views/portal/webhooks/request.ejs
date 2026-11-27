@@ -1,0 +1,111 @@
+<%#
+    One received request: a summary line that expands to the full request. include('request', { r })
+    Also rendered on its own for the live stream (src/portal/webhooks.ts), so it only uses locals both have.
+%>
+<%
+    const w = t.portal.webhooks;
+    const q = w.request;
+    const methods = { GET: "bg-gray-100 text-black/70", POST: "bg-yellow-300 text-black", PUT: "bg-green-100 text-green-900", PATCH: "bg-green-100 text-green-900", DELETE: "bg-red-50 text-red-800" };
+    const code = "max-h-[32rem] overflow-auto bg-white/80 p-4 font-mono text-[13px] leading-5 whitespace-pre";
+    const qs = r.url.indexOf("?");
+%>
+<article class="group/row" data-expandable data-request>
+    <div class="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors duration-200 group-hover/row:bg-yellow-50 group-data-[open=true]/row:bg-yellow-50 sm:px-6" data-expand-toggle>
+        <button type="button" class="grid size-6 shrink-0 place-items-center text-black/50 transition-transform duration-200 group-data-[open=true]/row:rotate-90" aria-expanded="false" aria-label="<%= q.line %>">
+            <%- include('../partials/icon', { name: 'chevron-right', cls: 'size-4' }) %>
+        </button>
+        <span class="w-16 shrink-0 px-1.5 py-0.5 text-center text-xs font-semibold <%= methods[r.method] || 'bg-gray-100 text-black/70' %>"><%= r.method %></span>
+        <span class="min-w-0 flex-1 truncate font-mono text-[13px]">
+            <%= r.subpath %><% if (qs !== -1) { %><span class="text-black/40"><%= r.url.slice(qs) %></span><% } %>
+        </span>
+        <span class="hidden shrink-0 text-xs text-black/50 md:inline"><%= r.content_type ? r.content_type.split(';')[0] : '' %></span>
+        <% if (r.response_status) { %>
+        <span class="shrink-0 font-mono text-xs tabular-nums <%= r.response_status >= 400 ? 'text-red-700' : 'text-black/50' %>" title="<%= r.response_status %> <%= status_reason(r.response_status) %>">→ <%= r.response_status %></span>
+        <% } %>
+        <span class="hidden w-16 shrink-0 text-right text-xs text-black/50 tabular-nums sm:inline"><%= format_size(r.size) %></span>
+        <time class="hidden shrink-0 text-xs text-black/50 tabular-nums sm:inline" datetime="<%= r.received_at.toISOString() %>"><%= datetime_long(r.received_at) %></time>
+    </div>
+
+    <div class="hidden space-y-6 bg-yellow-50 px-4 pt-2 pb-6 group-data-[open=true]/row:block sm:px-6 sm:pl-[3.75rem]">
+        <section>
+            <h3 class="text-xs text-black/50"><%= q.line %></h3>
+            <p class="mt-1 font-mono text-sm font-medium break-all"><%= r.request_line %></p>
+        </section>
+
+        <div class="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <section class="min-w-0">
+                <h3 class="text-xs text-black/50"><%= q.headers %> <span class="tabular-nums">(<%= r.headers.length %>)</span></h3>
+                <dl class="mt-2 grid grid-cols-[minmax(8rem,max-content)_minmax(0,1fr)] gap-x-4 gap-y-1 font-mono text-[13px] leading-5">
+                    <% for (const [name, value] of r.headers) { %>
+                    <dt class="text-black/55"><%= name %></dt>
+                    <dd class="break-all"><%= value %></dd>
+                    <% } %>
+                </dl>
+            </section>
+
+            <div class="min-w-0 space-y-6">
+                <% if (r.query.length) { %>
+                <section>
+                    <h3 class="text-xs text-black/50"><%= q.query %></h3>
+                    <dl class="mt-2 grid grid-cols-[minmax(6rem,max-content)_minmax(0,1fr)] gap-x-4 gap-y-1 font-mono text-[13px] leading-5">
+                        <% for (const [name, value] of r.query) { %>
+                        <dt class="text-black/55"><%= name %></dt>
+                        <dd class="break-all"><%= value %></dd>
+                        <% } %>
+                    </dl>
+                </section>
+                <% } %>
+                <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-[13px]">
+                    <dt class="text-black/50"><%= q.from %></dt><dd class="font-mono break-all"><%= r.ip || '–' %></dd>
+                    <dt class="text-black/50"><%= q.received %></dt><dd><%= datetime_long(r.received_at) %></dd>
+                    <dt class="text-black/50"><%= q.size %></dt><dd class="tabular-nums"><%= format_size(r.size) %></dd>
+                </dl>
+            </div>
+        </div>
+
+        <section>
+            <div class="flex flex-wrap items-center gap-3">
+                <h3 class="text-xs text-black/50"><%= q.body %></h3>
+                <% if (r.body.kind !== 'empty') { %>
+                <span class="bg-white px-1.5 py-0.5 text-[11px] font-medium text-black/60"><%= q.kinds[r.body.kind] %></span>
+                <a href="<%= url(webhooks_base + '/' + r.endpoint_id + '/beidnir/' + r.id + '/meginmal') %>" hx-boost="false" class="ml-auto text-xs text-black/50 hover:text-black"><%= q.download %></a>
+                <% } %>
+            </div>
+
+            <% if (r.body.kind === 'empty') { %>
+            <p class="mt-1 text-sm text-black/40"><%= q.empty_body %></p>
+            <% } else if (r.body.kind === 'json') { %>
+            <pre class="mt-2 <%= code %>"><%- r.body.html %></pre>
+            <% } else if (r.body.kind === 'form') { %>
+            <dl class="mt-2 grid grid-cols-[minmax(6rem,max-content)_minmax(0,1fr)] gap-x-4 gap-y-1 bg-white/80 p-4 font-mono text-[13px] leading-5">
+                <% for (const [name, value] of r.body.fields) { %><dt class="text-black/55"><%= name %></dt><dd class="break-all"><%= value %></dd><% } %>
+            </dl>
+            <% } else if (r.body.kind === 'multipart') { %>
+            <div class="mt-2 space-y-3">
+                <% for (const part of r.body.parts) { %>
+                <div class="bg-white/80 p-4">
+                    <p class="font-mono text-[13px]">
+                        <span class="font-medium"><%= part.name || '–' %></span>
+                        <% if (part.filename) { %><span class="text-black/50"> · <%= q.file %>: <%= part.filename %></span><% } %>
+                        <span class="text-black/40"> · <%= part.content_type || 'text/plain' %> · <%= format_size(part.size) %></span>
+                    </p>
+                    <% if (part.text !== null) { %><pre class="mt-2 max-h-64 overflow-auto font-mono text-[13px] leading-5 whitespace-pre-wrap"><%= part.text %></pre><% } else { %><p class="mt-1 text-xs text-black/40"><%= q.binary %></p><% } %>
+                </div>
+                <% } %>
+            </div>
+            <% } else if (r.body.kind === 'text') { %>
+            <pre class="mt-2 <%= code %> whitespace-pre-wrap break-all"><%= r.body.text %></pre>
+            <% } else { %>
+            <pre class="mt-2 <%= code %>"><%= r.body.hex %></pre>
+            <% } %>
+            <% if (r.body.truncated) { %><p class="mt-2 text-xs text-black/50"><%= q.truncated %></p><% } %>
+
+            <% if (r.raw !== null && r.body.kind !== 'text' && r.body.kind !== 'empty') { %>
+            <details class="mt-3">
+                <summary class="cursor-pointer text-xs text-black/50 hover:text-black"><%= q.raw %></summary>
+                <pre class="mt-2 <%= code %> whitespace-pre-wrap break-all"><%= r.raw %></pre>
+            </details>
+            <% } %>
+        </section>
+    </div>
+</article>

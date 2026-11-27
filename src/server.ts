@@ -7,6 +7,7 @@ import { init_portal_auth } from "@/src/portal/auth/mtls";
 import { services_router } from "@/src/routers/services";
 import { user_sites_router } from "@/src/routers/user-sites";
 import { web_services_router } from "@/src/routers/web-services";
+import { hook_receiver } from "@/src/webhooks/receiver";
 import { randomUUID } from "crypto";
 import express, { Request, Response } from "express";
 import { statSync } from "fs";
@@ -28,6 +29,10 @@ const css_version = () => {
 app.set("view engine", "ejs");
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
+
+// Webhook explorer's public URLs: before the body parsers, so bodies are recorded exactly as sent.
+app.use("/hook", hook_receiver);
 
 app.use(express.json());
 app.use(express.urlencoded());
@@ -40,7 +45,6 @@ app.use(
         ipv6Subnet: 56,
     }),
 );
-app.set("trust proxy", 1);
 app.use("/", express.static("webroot"));
 app.use("/public/static", express.static("static"));
 app.use((req, res, next) => {

@@ -1,0 +1,53 @@
+<% const w = t.portal.webhooks; %>
+<%- include('../partials/top', { page_title: w.title }) %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none";
+%>
+
+<h1 class="text-2xl font-semibold"><%= w.title %></h1>
+<p class="mt-1 max-w-2xl text-black/60"><%= w.intro %></p>
+
+<form method="post" action="<%= url(webhooks_base) %>" class="mt-6 flex max-w-2xl flex-col gap-3 bg-white p-4 sm:flex-row sm:items-end sm:p-5">
+    <label class="block flex-1">
+        <span class="mb-1.5 block text-xs text-black/50"><%= w.name %></span>
+        <input name="name" maxlength="100" class="<%= input %>" placeholder="<%= w.name_placeholder %>" autocomplete="off" />
+    </label>
+    <button type="submit" class="flex h-11 shrink-0 items-center justify-center gap-2 bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+        <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= w.new %>
+    </button>
+</form>
+
+<div class="relative mt-4 overflow-x-auto bg-white">
+    <% if (!endpoints.length) { %>
+    <p class="p-6 text-sm text-black/50"><%= w.empty %></p>
+    <% } else { %>
+    <table class="w-full text-left text-sm">
+        <thead class="text-xs text-black/50">
+            <tr>
+                <th class="px-6 pt-5 pb-2 font-medium"><%= w.name %></th>
+                <th class="hidden w-1/2 px-3 pt-5 pb-2 font-medium lg:table-cell"><%= w.url %></th>
+                <th class="px-3 pt-5 pb-2 text-right font-medium"><%= w.requests %></th>
+                <th class="hidden px-6 pt-5 pb-2 font-medium sm:table-cell"><%= w.last_request %></th>
+            </tr>
+        </thead>
+        <tbody>
+            <% for (const e of endpoints) { %>
+            <tr class="relative transition-colors duration-200 hover:bg-yellow-50">
+                <td class="px-6 py-3">
+                    <a href="<%= url(webhooks_base + '/' + e.id) %>" class="font-medium after:absolute after:inset-0 <%= e.enabled ? '' : 'text-black/50' %>"><%= e.name || w.unnamed %></a>
+                    <% if (!e.enabled) { %><span class="ml-2 bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-black/60"><%= w.state.off %></span><% } %>
+                    <% if (e.response.status !== 200 || e.response.headers.length || e.response.delay_ms || e.response.body !== 'OK\n') { %><span class="ml-2 font-mono text-[11px] text-black/40" title="<%= w.response.title %>">→ <%= e.response.status %></span><% } %>
+                    <p class="max-w-[16rem] truncate font-mono text-xs text-black/40 lg:hidden">/hook/<%= e.token %></p>
+                </td>
+                <td class="hidden max-w-0 px-3 py-3 lg:table-cell"><span class="block truncate font-mono text-[13px] text-black/60"><%= hook_url(e.token) %></span></td>
+                <td class="px-3 py-3 text-right tabular-nums"><%= e.request_count %></td>
+                <td class="hidden px-6 py-3 whitespace-nowrap text-black/60 sm:table-cell"><%= e.last_request_at ? datetime(e.last_request_at) : w.never %></td>
+            </tr>
+            <% } %>
+        </tbody>
+    </table>
+    <div class="h-3"></div>
+    <% } %>
+</div>
+
+<%- include('../partials/bottom') %>

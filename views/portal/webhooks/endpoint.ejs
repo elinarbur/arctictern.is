@@ -1,0 +1,165 @@
+<% const w = t.portal.webhooks; const rs = w.response; const hook = hook_url(endpoint.token); const here = url(webhooks_base + '/' + endpoint.id); %>
+<%
+    const curl = `curl -X POST '${hook}' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"hello": "world"}'`;
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const err = (k) => form && form.errors[k] ? `<p class="mt-1 text-xs text-red-600">${form.errors[k]}</p>` : "";
+
+    // The response form shows what was just submitted (if it was rejected), otherwise what's saved.
+    const cfg = endpoint.response;
+    const v = form ? form.values : { status: String(cfg.status), names: cfg.headers.map((h) => h[0]), values: cfg.headers.map((h) => h[1]), body: cfg.body, delay_ms: cfg.delay_ms ? String(cfg.delay_ms) : "" };
+    const header_rows = v.names.length ? v.names.map((n, i) => [n, v.values[i] || ""]) : [["", ""]];
+    const summary = [`${cfg.status} ${status_reason(cfg.status)}`, cfg.headers.length ? `${cfg.headers.length} ${cfg.headers.length === 1 ? rs.header_one : rs.headers.toLowerCase()}` : null, cfg.body ? format_size(Buffer.byteLength(cfg.body)) : null, cfg.delay_ms ? `${rs.delay} ${cfg.delay_ms} ms` : null].filter(Boolean).join(" · ");
+%>
+<%- include('../partials/top', { page_title: endpoint.name || w.unnamed }) %>
+
+<a href="<%= url(webhooks_base) %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= w.title %>
+</a>
+
+<section class="mt-4 bg-white p-6 sm:p-8">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-3">
+                <h1 class="text-2xl font-semibold"><%= endpoint.name || w.unnamed %></h1>
+                <span class="px-2 py-0.5 text-xs font-medium <%= endpoint.enabled ? 'bg-green-100 text-green-900' : 'bg-gray-100 text-black/60' %>"><%= endpoint.enabled ? w.state.on : w.state.off %></span>
+            </div>
+            <% if (endpoint.enabled) { %>
+            <p class="mt-1 flex items-center gap-2 text-sm text-black/60" data-sse-status data-live="<%= w.listening %>" data-reconnecting="<%= w.reconnecting %>">
+                <span class="size-2 bg-gray-300" data-sse-dot></span>
+                <span data-sse-text><%= w.reconnecting %></span>
+            </p>
+            <% } %>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <form method="post" action="<%= here + '/virkni' %>">
+                <input type="hidden" name="enabled" value="<%= endpoint.enabled ? '0' : '1' %>" />
+                <button type="submit" class="h-10 px-4 text-sm font-medium transition-colors duration-200 <%= endpoint.enabled ? 'bg-gray-100 hover:bg-gray-200' : 'bg-black text-gray-100 hover:bg-black/85' %>">
+                    <%= endpoint.enabled ? w.turn_off : w.turn_on %>
+                </button>
+            </form>
+            <form method="post" action="<%= here + '/hreinsa' %>" hx-confirm="<%= w.confirm_clear %>">
+                <button type="submit" class="h-10 bg-gray-100 px-4 text-sm font-medium transition-colors duration-200 hover:bg-gray-200"><%= w.clear %></button>
+            </form>
+            <form method="post" action="<%= here + '/eyda' %>" hx-confirm="<%= w.confirm_delete %>">
+                <button type="submit" class="h-10 bg-gray-100 px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= w.delete %></button>
+            </form>
+        </div>
+    </div>
+
+    <% if (!endpoint.enabled) { %>
+    <%- include('../../partials/notice', { text: w.off_notice, class_name: 'mt-6 text-sm' }) %>
+    <% } %>
+
+    <div class="mt-6 <%= endpoint.enabled ? '' : 'opacity-50' %>">
+        <p class="mb-1.5 text-sm text-black/60"><%= w.url %></p>
+        <div class="flex gap-2">
+            <input readonly value="<%= hook %>" class="block h-11 min-w-0 flex-1 bg-gray-100 px-3 font-mono text-sm focus:outline-none" onclick="this.select()" />
+            <button type="button" data-copy="<%= hook %>" data-copied="<%= w.copied %>" class="flex h-11 shrink-0 items-center gap-2 bg-black px-4 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85">
+                <%- include('../partials/icon', { name: 'copy', cls: 'size-4' }) %> <span data-copy-label><%= w.copy %></span>
+            </button>
+        </div>
+    </div>
+
+    <details class="mt-4">
+        <summary class="cursor-pointer text-sm text-black/60 hover:text-black"><%= w.try_it %></summary>
+        <div class="mt-2 flex items-start gap-2">
+            <pre class="min-w-0 flex-1 overflow-x-auto bg-gray-100 p-4 font-mono text-[13px] leading-5"><%= curl %></pre>
+            <button type="button" data-copy="<%= curl.replace(/\\\n\s*/g, '') %>" data-copied="<%= w.copied %>" class="h-10 shrink-0 bg-gray-100 px-3 text-sm font-medium transition-colors duration-200 hover:bg-gray-200">
+                <span data-copy-label><%= w.copy %></span>
+            </button>
+        </div>
+    </details>
+</section>
+
+<%# What the URL answers with. Open when there's something to fix or it was just saved. %>
+<section class="mt-4 bg-white" id="svar">
+    <details <%= form || query.vistad ? 'open' : '' %> class="group/details">
+        <summary class="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-6 py-5 sm:px-8">
+            <span class="flex items-center gap-2 text-lg font-semibold">
+                <%- include('../partials/icon', { name: 'chevron-right', cls: 'size-4 text-black/50 transition-transform duration-200 group-open/details:rotate-90' }) %>
+                <%= rs.title %>
+            </span>
+            <span class="font-mono text-[13px] text-black/60"><%= rs.summary %>: <%= summary %></span>
+            <% if (is_default) { %><span class="bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-black/50"><%= rs.default %></span><% } %>
+        </summary>
+
+        <form method="post" action="<%= here + '/svar' %>" class="px-6 pb-6 sm:px-8" novalidate data-repeater>
+            <% if (query.vistad && !form) { %>
+            <div class="mb-5 flex items-center gap-2 bg-green-100 p-3 text-sm text-green-900">
+                <%- include('../partials/icon', { name: 'check', cls: 'size-5 shrink-0' }) %> <span><%= rs.saved %></span>
+            </div>
+            <% } %>
+
+            <div class="grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
+                <div>
+                    <label for="status" class="mb-1.5 block text-xs text-black/50"><%= rs.status %></label>
+                    <input id="status" name="status" inputmode="numeric" list="status-codes" value="<%= v.status %>" class="<%= input %> font-mono" aria-invalid="<%= !!(form && form.errors.status) %>" />
+                    <datalist id="status-codes">
+                        <% for (const s of common_statuses) { %><option value="<%= s %>"><%= s %> <%= status_reason(s) %></option><% } %>
+                    </datalist>
+                    <%- err('status') %>
+                </div>
+                <div>
+                    <label for="delay_ms" class="mb-1.5 block text-xs text-black/50"><%= rs.delay_ms %></label>
+                    <input id="delay_ms" name="delay_ms" inputmode="numeric" value="<%= v.delay_ms %>" placeholder="0" class="<%= input %> max-w-[12rem] font-mono" aria-invalid="<%= !!(form && form.errors.delay_ms) %>" />
+                    <% if (form && form.errors.delay_ms) { %><%- err('delay_ms') %><% } else { %><p class="mt-1 text-xs text-black/50"><%= rs.delay_hint %></p><% } %>
+                </div>
+            </div>
+
+            <fieldset class="mt-6">
+                <legend class="mb-2 text-xs text-black/50"><%= rs.headers %></legend>
+                <div class="space-y-2" data-repeat-rows>
+                    <% for (const [name, value] of header_rows) { %>
+                    <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2" data-repeat-row>
+                        <input name="header_name" value="<%= name %>" placeholder="<%= rs.header_name %>" class="<%= input %> font-mono" autocomplete="off" spellcheck="false" />
+                        <input name="header_value" value="<%= value %>" placeholder="<%= rs.header_value %>" class="<%= input %> font-mono" autocomplete="off" spellcheck="false" />
+                        <button type="button" class="h-11 px-3 text-sm text-black/50 transition-colors duration-200 hover:bg-red-50 hover:text-red-800" data-repeat-remove><%= rs.remove %></button>
+                    </div>
+                    <% } %>
+                </div>
+                <template data-repeat-template>
+                    <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2" data-repeat-row>
+                        <input name="header_name" placeholder="<%= rs.header_name %>" class="<%= input %> font-mono" autocomplete="off" spellcheck="false" />
+                        <input name="header_value" placeholder="<%= rs.header_value %>" class="<%= input %> font-mono" autocomplete="off" spellcheck="false" />
+                        <button type="button" class="h-11 px-3 text-sm text-black/50 transition-colors duration-200 hover:bg-red-50 hover:text-red-800" data-repeat-remove><%= rs.remove %></button>
+                    </div>
+                </template>
+                <button type="button" class="mt-2 flex items-center gap-2 px-1 py-1.5 text-sm font-medium text-black/60 transition-colors duration-200 hover:text-black" data-repeat-add>
+                    <%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= rs.add_header %>
+                </button>
+                <%- err('headers') %>
+            </fieldset>
+
+            <div class="mt-6">
+                <label for="body" class="mb-1.5 block text-xs text-black/50"><%= rs.body %></label>
+                <textarea id="body" name="body" rows="8" spellcheck="false" class="block w-full bg-gray-100 p-3 font-mono text-[13px] leading-5 transition-colors duration-200 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50" aria-invalid="<%= !!(form && form.errors.body) %>"><%= v.body %></textarea>
+                <% if (form && form.errors.body) { %><%- err('body') %><% } else { %><p class="mt-1 text-xs text-black/50"><%= rs.body_hint %></p><% } %>
+            </div>
+
+            <p class="mt-5 text-xs leading-5 text-black/40"><%= rs.always %></p>
+
+            <div class="mt-6 flex flex-wrap items-center gap-3">
+                <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= rs.save %></button>
+                <% if (!is_default) { %>
+                <button type="submit" formaction="<%= here + '/svar/endurstilla' %>" formnovalidate class="h-11 px-4 text-sm font-medium text-black/60 transition-colors duration-200 hover:bg-gray-100 hover:text-black"><%= rs.reset %></button>
+                <% } %>
+            </div>
+        </form>
+    </details>
+</section>
+
+<section class="mt-4 bg-white">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 px-6 pt-6 pb-3 sm:px-8">
+        <h2 class="text-lg font-semibold"><%= w.requests %> <span class="text-black/40 tabular-nums" data-request-count><%= requests.length %></span></h2>
+        <p class="text-xs text-black/40"><%= w.kept.replace('{n}', keep) %></p>
+    </div>
+
+    <p class="px-6 pb-6 text-sm text-black/50 sm:px-8 <%= requests.length ? 'hidden' : '' %>" data-requests-empty><%= w.waiting %></p>
+
+    <%# Turned-off webhooks get no new requests, so there's nothing to stream. %>
+    <div class="pb-3" <% if (endpoint.enabled) { %>data-sse-url="<%= here + '/straumur' %>"<% } %> data-keep="<%= keep %>" data-request-list>
+        <% for (const r of requests) { %><%- include('request', { r }) %><% } %>
+    </div>
+</section>
+
+<%- include('../partials/bottom') %>

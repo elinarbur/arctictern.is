@@ -219,7 +219,89 @@
         if (remove) remove.closest("[data-alloc-row]").remove();
     });
 
+    // ---- Repeatable form rows (e.g. response headers) --------------------------------------------------
+
+    document.addEventListener("click", (e) => {
+        const add = closest(e.target, "[data-repeat-add]");
+        if (add) {
+            const root = add.closest("[data-repeater]");
+            const row = root.querySelector("[data-repeat-template]").content.firstElementChild.cloneNode(true);
+            root.querySelector("[data-repeat-rows]").append(row);
+            row.querySelector("input")?.focus();
+            return;
+        }
+        const remove = closest(e.target, "[data-repeat-remove]");
+        if (remove) {
+            const row = remove.closest("[data-repeat-row]");
+            const rows = row.parentElement;
+            row.remove();
+            // Keep one (empty) row so there's always somewhere to type.
+            if (!rows.children.length) rows.closest("[data-repeater]")?.querySelector("[data-repeat-add]")?.click();
+        }
+    });
+
+    // ---- Webhooks: live requests over server-sent events ----------------------------------------------
+
+    let stream = null;
+
+    const set_stream_status = (live) => {
+        const status = document.querySelector("[data-sse-status]");
+        if (!status) return;
+        status.querySelector("[data-sse-text]").textContent = live ? status.dataset.live : status.dataset.reconnecting;
+        const dot = status.querySelector("[data-sse-dot]");
+        dot.classList.toggle("bg-green-500", live);
+        dot.classList.toggle("animate-pulse", live);
+        dot.classList.toggle("bg-gray-300", !live);
+    };
+
+    /** (Re)connects to the stream of the request list on this page, if there is one; closes any old stream. */
+    const connect_stream = () => {
+        // Only lists that have a stream (a turned-off webhook's list has none).
+        const list = document.querySelector("[data-request-list][data-sse-url]");
+        if (stream && stream.url !== new URL(list?.dataset.sseUrl ?? "", location.href).href) {
+            stream.close();
+            stream = null;
+        }
+        if (!list || stream) return;
+
+        stream = new EventSource(list.dataset.sseUrl);
+        stream.addEventListener("open", () => set_stream_status(true));
+        stream.addEventListener("error", () => set_stream_status(false));
+        stream.addEventListener("request", (e) => {
+            const target = document.querySelector("[data-request-list]");
+            if (!target) return;
+
+            const template = document.createElement("template");
+            template.innerHTML = e.data.trim();
+            const row = template.content.firstElementChild;
+            if (!row) return;
+
+            // Highlight briefly so new arrivals stand out, then fade back.
+            row.classList.add("bg-yellow-100", "transition-colors", "duration-1000");
+            target.prepend(row);
+            setTimeout(() => row.classList.remove("bg-yellow-100"), 1500);
+
+            const keep = Number(target.dataset.keep) || 200;
+            while (target.children.length > keep) target.lastElementChild.remove();
+
+            document.querySelector("[data-requests-empty]")?.classList.add("hidden");
+            const count = document.querySelector("[data-request-count]");
+            if (count) count.textContent = String(target.children.length);
+        });
+    };
+
+    window.addEventListener("pagehide", () => {
+        stream?.close();
+        stream = null;
+    });
+
     // Initial state on load, and again after every hx-boost navigation.
-    document.addEventListener("DOMContentLoaded", () => refresh_dcim());
-    document.addEventListener("htmx:afterSettle", () => refresh_dcim());
+    document.addEventListener("DOMContentLoaded", () => {
+        refresh_dcim();
+        connect_stream();
+    });
+    document.addEventListener("htmx:afterSettle", () => {
+        refresh_dcim();
+        connect_stream();
+    });
 })();

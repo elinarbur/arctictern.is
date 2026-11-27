@@ -194,3 +194,48 @@ model VirtualMachine {
 
   @@map("virtual_machines")
 }
+
+// ---- Webhook explorer ----------------------------------------------------------------------------
+
+/// A URL that records whatever is sent to it: /hook/<token>.
+model WebhookEndpoint {
+  id         String   @id @default(uuid())
+  /// The unguessable part of the public URL.
+  token      String   @unique
+  name       String?
+  created_at DateTime @default(now())
+  /// Turned off: the URL answers 410 and records nothing, but the endpoint and its requests stay viewable.
+  enabled    Boolean  @default(true)
+
+  /// What the URL answers with (see src/webhooks/receiver.ts for what's added or refused).
+  response_status   Int    @default(200)
+  /// [[name, value], ...]
+  response_headers  Json   @default("[]")
+  response_body     String @default("OK\n")
+  response_delay_ms Int    @default(0)
+
+  requests WebhookRequest[]
+
+  @@map("webhook_endpoints")
+}
+
+/// One request received on a webhook URL, kept as close to what arrived as possible.
+model WebhookRequest {
+  id           String          @id @default(uuid())
+  endpoint_id  String
+  endpoint     WebhookEndpoint @relation(fields: [endpoint_id], references: [id], onDelete: Cascade)
+  method       String
+  /// Path and query string exactly as requested.
+  url          String
+  http_version String
+  /// [[name, value], ...] in the order and casing they arrived (duplicates kept).
+  headers      Json
+  body         Bytes
+  ip           String?
+  received_at  DateTime        @default(now())
+  /// The status the request was answered with.
+  response_status Int?
+
+  @@index([endpoint_id, received_at])
+  @@map("webhook_requests")
+}

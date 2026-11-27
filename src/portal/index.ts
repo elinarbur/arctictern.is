@@ -3,6 +3,7 @@ import { demo_mode } from "@/src/payments/store";
 import { format_amount, type Currency } from "@/src/payments/types";
 import { account_component } from "@/src/portal/account";
 import { dcim_component } from "@/src/portal/dcim";
+import { tools_component } from "@/src/portal/tools";
 import { deploy_env } from "@/src/portal/auth/deploy-env";
 import { portal_auth } from "@/src/portal/auth/mtls";
 import { payments_component } from "@/src/portal/payments";
@@ -27,6 +28,7 @@ export const PORTAL_COMPONENTS: PortalComponent[] = [
     { key: "invoices", icon: "invoice" },
     { key: "customers", icon: "users" },
     { key: "dcim", icon: "server", path: "/dcim" },
+    { key: "tools", icon: "tools", path: "/verkfaeri" },
     { key: "account", icon: "user", path: "/adgangur" },
 ];
 
@@ -67,6 +69,7 @@ const view_helpers = (req: Request, res: Response, next: NextFunction) => {
     // address the portal was opened on (same app, so the payment page works there too).
     const public_url =
         process.env.PUBLIC_URL ?? (deploy_env() === "production" ? "https://arctictern.is" : `${req.protocol}://${req.get("host")}`);
+    res.locals.public_url = public_url;
     res.locals.pay_url = (id: string) => `${public_url}/greida/${id}`;
     res.locals.version = process.env.SOURCE_COMMIT?.slice(0, 7) ?? "dev";
 
@@ -83,6 +86,7 @@ router.use(
 router.get("/", (req, res) => res.redirect(res.locals.url(`${PORTAL_ROOT}/greidslur`)));
 router.use("/greidslur", payments_component);
 router.use("/dcim", dcim_component);
+router.use("/verkfaeri", tools_component);
 router.use("/adgangur", account_component);
 
 export const portal_router = router;
