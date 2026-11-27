@@ -518,6 +518,10 @@ const read_zone = async (req: Request, res: Response) => {
     else if (!name) errors.name = values.name ? e.zone_name : e.required;
     else if (reverse) values.name = name;
 
+    // An environment created before SOA defaults existed may not have them yet: the zone must then set its own.
+    if (env && !errors.primary_ns && !soa.soa.primary_ns && !env.primary_ns) errors.primary_ns = e.environment_soa_missing;
+    if (env && !errors.contact && !soa.soa.contact && !env.contact) errors.contact = e.environment_soa_missing;
+
     const input: ZoneInput = { environment_id: env?.id ?? "", name: name ?? "", description: optional(values.description), ...soa.soa };
     return { values, errors, input, with_defaults: !!values.with_defaults };
 };
