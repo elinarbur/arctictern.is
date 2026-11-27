@@ -8,7 +8,7 @@
     </a>
 </div>
 
-<div class="mt-6 overflow-x-auto bg-white">
+<div class="mt-6 relative overflow-x-auto bg-white">
     <% if (!vms.length) { %>
     <p class="p-6 text-sm text-black/50"><%= d.empty_vms %></p>
     <% } else { %>
@@ -16,25 +16,34 @@
         <thead class="text-xs text-black/50">
             <tr>
                 <th class="px-6 pt-5 pb-2 font-medium"><%= f.name %></th>
-                <th class="px-3 pt-5 pb-2 font-medium"><%= f.status %></th>
+                <th class="hidden px-3 pt-5 pb-2 font-medium sm:table-cell"><%= f.status %></th>
                 <th class="hidden px-3 pt-5 pb-2 font-medium md:table-cell"><%= f.proxmox_node %></th>
                 <th class="hidden px-3 pt-5 pb-2 font-medium md:table-cell"><%= f.proxmox_vmid %></th>
-                <th class="px-6 pt-5 pb-2 font-medium"><%= d.addresses %></th>
+                <th class="hidden px-6 pt-5 pb-2 font-medium sm:table-cell"><%= d.addresses %></th>
             </tr>
         </thead>
         <tbody class="align-top">
             <% for (const v of vms) { %>
             <tr class="relative transition-colors duration-200 hover:bg-yellow-50">
                 <td class="px-6 py-3">
-                    <a href="<%= url(component_base + '/velar/' + v.id) %>" class="font-medium after:absolute after:inset-0"><%= v.name %></a>
+                    <div class="flex items-center gap-2">
+                        <a href="<%= url(component_base + '/velar/' + v.id) %>" class="font-medium after:absolute after:inset-0"><%= v.name %></a>
+                        <span class="sm:hidden"><%- include('chip', { kind: 'vm', value: v.status }) %></span>
+                    </div>
                     <% if (v.description) { %><p class="max-w-xs truncate text-black/50"><%= v.description %></p><% } %>
+                    <%# On phones the status and addresses go with the name instead of their own (too narrow) columns. %>
+                    <% if (v.addresses.length) { %>
+                    <ul class="mt-1.5 sm:hidden">
+                        <% for (const a of v.addresses) { %><li class="font-mono text-[13px] whitespace-nowrap text-black/70"><%= a.address %></li><% } %>
+                    </ul>
+                    <% } %>
                 </td>
-                <td class="px-3 py-3"><%- include('chip', { kind: 'vm', value: v.status }) %></td>
+                <td class="hidden px-3 py-3 sm:table-cell"><%- include('chip', { kind: 'vm', value: v.status }) %></td>
                 <td class="hidden px-3 py-3 text-black/70 md:table-cell"><%= v.proxmox_node || '' %></td>
                 <td class="hidden px-3 py-3 tabular-nums md:table-cell"><%= v.proxmox_vmid || '' %></td>
-                <td class="px-6 py-3">
+                <td class="hidden px-6 py-3 sm:table-cell">
                     <% if (!v.addresses.length) { %><span class="text-black/30">–</span><% } %>
-                    <% for (const a of v.addresses) { %><span class="block font-mono text-[13px] break-all"><%= a.address %></span><% } %>
+                    <% for (const a of v.addresses) { %><span class="block font-mono text-[13px] whitespace-nowrap"><%= a.address %></span><% } %>
                 </td>
             </tr>
             <% } %>

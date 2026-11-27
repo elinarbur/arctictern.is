@@ -36,7 +36,7 @@
     <% if (!addresses.length) { %>
     <p class="px-6 pt-3 text-sm text-black/50 sm:px-8"><%= d.no_addresses %></p>
     <% } else { %>
-    <div class="overflow-x-auto">
+    <div class="relative overflow-x-auto">
         <table class="w-full text-left text-sm">
             <thead class="text-xs text-black/50">
                 <tr>
@@ -51,7 +51,7 @@
                 <% for (const a of addresses) { %>
                 <tr class="transition-colors duration-200 hover:bg-yellow-50">
                     <td class="px-6 py-3 sm:pl-8">
-                        <span class="font-mono text-[13px] font-medium break-all"><%= a.address %></span>
+                        <span class="font-mono text-[13px] font-medium whitespace-nowrap"><%= a.address %></span>
                         <% if (a.mac_address) { %><span class="block font-mono text-xs text-black/40">MAC <%= a.mac_address %></span><% } %>
                     </td>
                     <td class="px-3 py-3"><% if (a.prefix) { %><a href="<%= url(component_base + '/net/' + a.prefix.id) %>" class="at--custom-link font-mono text-[13px]"><%= a.prefix.prefix %></a><% } %></td>

@@ -159,7 +159,7 @@
     <% if (!addresses.length) { %>
     <p class="px-6 pt-5 pb-6 text-sm text-black/50 sm:px-8"><%= d.empty_addresses %></p>
     <% } else { %>
-    <div class="mt-2 overflow-x-auto">
+    <div class="mt-2 relative overflow-x-auto">
         <table class="w-full text-left text-sm">
             <thead class="text-xs text-black/50">
                 <tr>
@@ -175,7 +175,7 @@
                 <% for (const a of addresses) { %>
                 <tr class="transition-colors duration-200 hover:bg-yellow-50">
                     <td class="px-6 py-3 sm:pl-8">
-                        <span class="font-mono text-[13px] font-medium break-all"><%= a.address %></span>
+                        <span class="font-mono text-[13px] font-medium whitespace-nowrap"><%= a.address %></span>
                         <% if (a.child) { %><a href="<%= url(component_base + '/net/' + a.child.id) %>" class="block text-xs text-black/40 hover:text-black"><%= f.in_child %> <span class="font-mono"><%= a.child.prefix %></span></a><% } %>
                         <% if (a.mac_address) { %><span class="block font-mono text-xs text-black/40">MAC <%= a.mac_address %></span><% } %>
                     </td>

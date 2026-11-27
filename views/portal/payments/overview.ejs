@@ -33,7 +33,7 @@
 </div>
 
 <div class="mt-4 grid gap-4 lg:grid-cols-2">
-    <section class="bg-white p-6">
+    <section class="min-w-0 bg-white p-6">
         <div class="flex items-center justify-between">
             <h2 class="text-lg font-semibold"><%= tp.recent_links %></h2>
             <a href="<%= url(component_base + '/hlekkir?stada=open') %>" class="at--custom-link text-sm"><%= tp.view_all %></a>
@@ -58,7 +58,7 @@
         <% } %>
     </section>
 
-    <section class="bg-white p-6">
+    <section class="min-w-0 bg-white p-6">
         <div class="flex items-center justify-between">
             <h2 class="text-lg font-semibold"><%= tp.recent_payments %></h2>
             <a href="<%= url(component_base + '/faerslur') %>" class="at--custom-link text-sm"><%= tp.view_all %></a>
