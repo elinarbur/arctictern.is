@@ -78,15 +78,99 @@
 
     // ---- Expandable table rows -------------------------------------------------------------------
 
+    /**
+     * Content fetched into an expandable row (<div data-lazy-src="…">): loaded once, as soon as the row is hovered
+     * or focused, so it's usually there by the time the row is opened (on touch screens: when it's opened).
+     */
+    const load_lazy = (group) => {
+        const el = group?.querySelector("[data-lazy-src]");
+        if (!el || el.dataset.loaded || !window.htmx) return;
+        el.dataset.loaded = "1";
+        htmx.ajax("GET", el.dataset.lazySrc, { target: el, swap: "innerHTML" }).catch(() => delete el.dataset.loaded);
+    };
+
+    const set_expanded = (group, open) => {
+        group.dataset.open = String(open);
+        group.querySelector("[data-expand-toggle] [aria-expanded]")?.setAttribute("aria-expanded", String(open));
+        if (open) load_lazy(group);
+    };
+
     document.addEventListener("click", (e) => {
         const row = closest(e.target, "[data-expand-toggle]");
         // Let real links inside the row (e.g. to the payment link) work normally.
         if (!row || closest(e.target, "a")) return;
         const group = row.closest("[data-expandable]");
-        const open = group.dataset.open !== "true";
-        group.dataset.open = String(open);
-        row.querySelector("[aria-expanded]")?.setAttribute("aria-expanded", String(open));
+        set_expanded(group, group.dataset.open !== "true");
     });
+
+    document.addEventListener("pointerover", (e) => load_lazy(closest(e.target, "[data-expandable]")));
+    document.addEventListener("focusin", (e) => load_lazy(closest(e.target, "[data-expandable]")));
+
+    // "Cancel" inside an expanded row just closes it. In the capture phase, so the link's own hx-boost handler
+    // (which would reload the page and lose the scroll position) never sees the click.
+    document.addEventListener(
+        "click",
+        (e) => {
+            const cancel = closest(e.target, "[data-collapse]");
+            const group = cancel?.closest("[data-expandable]");
+            if (!group) return;
+            e.preventDefault();
+            e.stopPropagation();
+            set_expanded(group, false);
+        },
+        true,
+    );
+
+    // Submit buttons that need a confirmation (hx-confirm only covers the form's own submit).
+    document.addEventListener(
+        "click",
+        (e) => {
+            const button = closest(e.target, "[data-confirm]");
+            if (button && !confirm(button.dataset.confirm)) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }
+        },
+        true,
+    );
+
+    // ---- Dual list boxes (allowed / not allowed) ----------------------------------------------------------
+
+    const dual_parts = (root) => ({ from: root.querySelector("[data-dual-from]"), to: root.querySelector("[data-dual-to]") });
+
+    const dual_refresh = (root) => {
+        const { from, to } = dual_parts(root);
+        root.querySelector('[data-dual-count="from"]').textContent = `(${from.options.length})`;
+        root.querySelector('[data-dual-count="to"]').textContent = `(${to.options.length})`;
+    };
+
+    /** Moves the selected options across, keeping each list in its original order. */
+    const dual_move = (root, direction) => {
+        const { from, to } = dual_parts(root);
+        const [source, target] = direction === "out" ? [from, to] : [to, from];
+        for (const o of [...source.selectedOptions]) {
+            const before = [...target.options].find((x) => Number(x.dataset.order) > Number(o.dataset.order));
+            target.insertBefore(o, before ?? null);
+        }
+        dual_refresh(root);
+    };
+
+    document.addEventListener("click", (e) => {
+        const button = closest(e.target, "[data-dual-move]");
+        if (button) dual_move(button.closest("[data-dual-list]"), button.dataset.dualMove);
+    });
+    document.addEventListener("dblclick", (e) => {
+        const select = closest(e.target, "[data-dual-from], [data-dual-to]");
+        if (select) dual_move(select.closest("[data-dual-list]"), select.matches("[data-dual-from]") ? "out" : "in");
+    });
+    // Everything in the "not allowed" list is submitted, selected or not.
+    document.addEventListener(
+        "submit",
+        (e) => {
+            for (const o of e.target.querySelectorAll?.("[data-dual-to] option") ?? []) o.selected = true;
+        },
+        true,
+    );
 
     // ---- Copy buttons ----------------------------------------------------------------------------
 
@@ -246,11 +330,260 @@
 
     const refresh_show_if = (form) => {
         for (const el of form.querySelectorAll("[data-show-if]")) {
-            const [name, value] = el.dataset.showIf.split("=");
+            // "type=A|AAAA": shown for any of the values; a checkbox counts as "1" when ticked.
+            const [name, values] = el.dataset.showIf.split("=");
             const field = form.elements.namedItem(name);
-            el.classList.toggle("hidden", !!field && field.value !== value);
+            const value = field?.type === "checkbox" ? (field.checked ? "1" : "") : field?.value;
+            el.classList.toggle("hidden", !!field && !values.split("|").includes(value));
         }
     };
+
+    // ---- Combobox: <select data-combobox> becomes a searchable dropdown ---------------------------------
+    // The native <select> stays in the form, hidden: its value is what's submitted, and it still fires "change",
+    // so everything that reads selects (data-show-if, invoice defaults, ...) keeps working unchanged.
+
+    const fold = (s) =>
+        String(s)
+            .toLowerCase()
+            .replace(/þ/g, "th")
+            .replace(/æ/g, "ae")
+            .replace(/ð/g, "d")
+            .replace(/ö/g, "o")
+            .normalize("NFD")
+            .replace(/[̀-ͯ]/g, "");
+
+    const fine_pointer = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const CHEVRON = '<svg viewBox="0 0 20 20" class="size-4 shrink-0" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>';
+    const CHECK = '<svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>';
+    let combo_seq = 0;
+    let open_combo = null;
+
+    const combo_parts = (wrap) => ({
+        select: wrap.querySelector("select"),
+        button: wrap.querySelector("[data-combo-button]"),
+        panel: wrap.querySelector("[data-combo-panel]"),
+        search: wrap.querySelector("[data-combo-search]"),
+        list: wrap.querySelector("[data-combo-list]"),
+    });
+
+    /** Shows the selected option's text on the button (and the select's invalid state). */
+    const combo_label = (wrap) => {
+        const { select, button } = combo_parts(wrap);
+        const option = select.selectedOptions[0];
+        button.querySelector("[data-combo-label]").textContent = option ? option.textContent.trim() : "";
+        button.setAttribute("aria-invalid", select.getAttribute("aria-invalid") ?? "false");
+        for (const li of wrap.querySelectorAll("[data-combo-option]")) {
+            const selected = li.dataset.value === select.value;
+            li.setAttribute("aria-selected", String(selected));
+            li.querySelector("[data-combo-check]").classList.toggle("invisible", !selected);
+        }
+    };
+
+    const combo_visible = (wrap) => [...wrap.querySelectorAll("[data-combo-option]")].filter((li) => !li.hidden && li.getAttribute("aria-disabled") !== "true");
+
+    const combo_activate = (wrap, li) => {
+        const { search, list } = combo_parts(wrap);
+        for (const o of wrap.querySelectorAll("[data-combo-option]")) o.dataset.active = String(o === li);
+        if (li) {
+            search?.setAttribute("aria-activedescendant", li.id);
+            const top = li.offsetTop, bottom = top + li.offsetHeight;
+            if (top < list.scrollTop) list.scrollTop = top;
+            else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+        }
+    };
+
+    const combo_filter = (wrap) => {
+        const { search } = combo_parts(wrap);
+        const q = fold(search?.value.trim() ?? "");
+        for (const li of wrap.querySelectorAll("[data-combo-option]")) li.hidden = !!q && !li.dataset.search.includes(q);
+        for (const g of wrap.querySelectorAll("[data-combo-group]")) {
+            g.hidden = ![...wrap.querySelectorAll(`[data-combo-option][data-group="${g.dataset.comboGroup}"]`)].some((li) => !li.hidden);
+        }
+        wrap.querySelector("[data-combo-empty]").hidden = combo_visible(wrap).length > 0;
+        combo_activate(wrap, combo_visible(wrap)[0] ?? null);
+    };
+
+    const combo_close = (focus_button = false) => {
+        if (!open_combo) return;
+        const wrap = open_combo;
+        open_combo = null;
+        const { button, panel } = combo_parts(wrap);
+        panel.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+        if (focus_button) button.focus();
+    };
+
+    const combo_open = (wrap, initial = "") => {
+        if (open_combo && open_combo !== wrap) combo_close();
+        const { select, button, panel, search } = combo_parts(wrap);
+        open_combo = wrap;
+        panel.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+        if (search) {
+            search.value = initial;
+            combo_filter(wrap);
+            // Not on phones: focusing opens the keyboard, and iOS zooms in on it.
+            if (fine_pointer() || initial) search.focus();
+        }
+        const current = wrap.querySelector(`[data-combo-option][data-value="${CSS.escape(select.value)}"]`);
+        combo_activate(wrap, current && !current.hidden ? current : (combo_visible(wrap)[0] ?? null));
+        if (!search) panel.focus();
+    };
+
+    const combo_choose = (wrap, li) => {
+        if (!li || li.getAttribute("aria-disabled") === "true") return;
+        const { select } = combo_parts(wrap);
+        if (select.value !== li.dataset.value) {
+            select.value = li.dataset.value;
+            select.dispatchEvent(new Event("input", { bubbles: true }));
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        combo_label(wrap);
+        combo_close(true);
+    };
+
+    const enhance_select = (select) => {
+        if (select.dataset.comboReady) return;
+        select.dataset.comboReady = "1";
+        const id = `combo-${++combo_seq}`;
+        // Older markup puts a chevron icon after the select; the button brings its own.
+        if (select.nextElementSibling?.tagName.toLowerCase() === "svg") select.nextElementSibling.remove();
+        const wrap = document.createElement("div");
+        wrap.className = "relative";
+        wrap.dataset.combobox = "";
+        select.before(wrap);
+        wrap.append(select);
+        select.classList.add("hidden");
+        select.tabIndex = -1;
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `${select.className.replace(/\bhidden\b|\bappearance-none\b|\bpr-\d+\b/g, "")} flex items-center justify-between gap-2 text-left`;
+        button.dataset.comboButton = "";
+        button.setAttribute("aria-haspopup", "listbox");
+        button.setAttribute("aria-expanded", "false");
+        button.setAttribute("aria-controls", `${id}-list`);
+        const label = document.querySelector(`label[for="${select.id}"]`);
+        if (select.id && label) {
+            label.htmlFor = `${id}-button`;
+            button.id = `${id}-button`;
+        } else if (select.getAttribute("aria-label")) button.setAttribute("aria-label", select.getAttribute("aria-label"));
+        button.innerHTML = `<span class="truncate" data-combo-label></span>${CHEVRON}`;
+
+        const is = document.documentElement.lang === "is";
+        const placeholder = select.dataset.searchPlaceholder ?? (is ? "Leita…" : "Search…");
+        const empty_text = select.dataset.emptyText ?? (is ? "Ekkert fannst" : "Nothing found");
+        const options = [...select.options];
+        const searchable = options.length > 7;
+        const panel = document.createElement("div");
+        panel.hidden = true;
+        panel.tabIndex = -1;
+        panel.dataset.comboPanel = "";
+        panel.className = "absolute top-full left-0 z-30 mt-1 w-full min-w-64 bg-gray-200 p-1 focus:outline-none";
+        panel.innerHTML = `${
+            searchable
+                ? `<input type="search" data-combo-search autocomplete="off" spellcheck="false" role="combobox" aria-controls="${id}-list" aria-expanded="true" placeholder="${placeholder}" class="mb-1 block h-10 w-full bg-white px-3 text-base placeholder:text-black/40 focus:outline-none sm:text-sm" />`
+                : ""
+        }<ul role="listbox" id="${id}-list" data-combo-list class="max-h-72 overflow-y-auto"></ul><p data-combo-empty hidden class="px-3 py-2 text-sm text-black/50">${empty_text}</p>`;
+        const list = panel.querySelector("[data-combo-list]");
+
+        let n = 0;
+        const add_option = (o, group) => {
+            const li = document.createElement("li");
+            li.id = `${id}-${n++}`;
+            li.role = "option";
+            li.dataset.comboOption = "";
+            li.dataset.value = o.value;
+            if (group !== null) li.dataset.group = String(group);
+            const description = o.dataset.description ?? "";
+            li.dataset.search = fold(`${o.textContent} ${o.value} ${description} ${o.dataset.keywords ?? ""}`);
+            if (o.disabled) li.setAttribute("aria-disabled", "true");
+            li.className =
+                "flex cursor-pointer items-center gap-2 px-3 py-2 text-sm data-[active=true]:bg-yellow-300 aria-disabled:cursor-default aria-disabled:text-black/35 aria-disabled:data-[active=true]:bg-transparent";
+            li.innerHTML = `<span data-combo-check class="invisible">${CHECK}</span><span class="min-w-0 flex-1"><span class="block truncate"></span>${
+                description ? `<span class="block truncate text-xs text-black/55"></span>` : ""
+            }</span>`;
+            const spans = li.querySelectorAll("span.block");
+            spans[0].textContent = o.textContent.trim();
+            if (description) spans[1].textContent = description;
+            list.append(li);
+        };
+        let g = 0;
+        for (const child of select.children) {
+            if (child.tagName === "OPTGROUP") {
+                const head = document.createElement("li");
+                head.role = "presentation";
+                head.dataset.comboGroup = String(g);
+                head.className = "px-3 pt-3 pb-1 text-xs font-semibold text-black/50";
+                head.textContent = child.label;
+                list.append(head);
+                for (const o of child.children) add_option(o, g);
+                g++;
+            } else add_option(child, null);
+        }
+
+        wrap.append(button, panel);
+        combo_label(wrap);
+    };
+
+    const enhance_selects = (root = document) => root.querySelectorAll("select[data-combobox]").forEach(enhance_select);
+
+    document.addEventListener("click", (e) => {
+        const button = closest(e.target, "[data-combo-button]");
+        if (button) {
+            const wrap = button.closest("[data-combobox]");
+            return open_combo === wrap ? combo_close() : combo_open(wrap);
+        }
+        const li = closest(e.target, "[data-combo-option]");
+        if (li) return combo_choose(li.closest("[data-combobox]"), li);
+        if (open_combo && !closest(e.target, "[data-combo-panel]")) combo_close();
+    });
+
+    document.addEventListener("input", (e) => {
+        const search = closest(e.target, "[data-combo-search]");
+        if (search) combo_filter(search.closest("[data-combobox]"));
+    });
+
+    document.addEventListener("keydown", (e) => {
+        const button = closest(e.target, "[data-combo-button]");
+        if (button && !open_combo) {
+            const wrap = button.closest("[data-combobox]");
+            if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
+                e.preventDefault();
+                return combo_open(wrap);
+            }
+            // Typing on the closed button starts a search.
+            if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && combo_parts(wrap).search) {
+                e.preventDefault();
+                return combo_open(wrap, e.key);
+            }
+            return;
+        }
+        if (!open_combo || !open_combo.contains(e.target)) return;
+        const wrap = open_combo;
+        const visible = combo_visible(wrap);
+        const index = visible.findIndex((li) => li.dataset.active === "true");
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const next = e.key === "ArrowDown" ? Math.min(visible.length - 1, index + 1) : Math.max(0, index - 1);
+            combo_activate(wrap, visible[next] ?? null);
+        } else if (e.key === "Enter") {
+            e.preventDefault();
+            combo_choose(wrap, visible[index]);
+        } else if (e.key === "Escape") {
+            e.preventDefault();
+            combo_close(true);
+        } else if (e.key === "Tab") {
+            combo_close();
+        }
+    });
+
+    // Keep the button in step when something else changes the select.
+    document.addEventListener("change", (e) => {
+        const wrap = closest(e.target, "[data-combobox]");
+        if (wrap && e.target.tagName === "SELECT") combo_label(wrap);
+    });
+    document.addEventListener("htmx:beforeRequest", () => combo_close());
 
     // ---- Invoices: customer defaults and live totals (same arithmetic as src/billing/money.ts) ------------
 
@@ -341,6 +674,8 @@
     });
 
     const refresh_billing = () => {
+        enhance_selects();
+        document.querySelectorAll("[data-dual-list]").forEach(dual_refresh);
         document.querySelectorAll("form").forEach((f) => f.querySelector("[data-show-if]") && refresh_show_if(f));
         document.querySelectorAll("[data-invoice-form]").forEach(refresh_invoice_form);
     };

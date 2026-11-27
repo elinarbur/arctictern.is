@@ -31,7 +31,7 @@
             <div>
                 <label for="customer_id" class="<%= label %>"><%= f.customer %></label>
                 <span class="relative block">
-                    <select id="customer_id" name="customer_id" class="<%= input %> appearance-none pr-9" aria-invalid="<%= !!errors.customer_id %>" required data-invoice-customer>
+                    <select id="customer_id" name="customer_id" class="<%= input %>" data-combobox aria-invalid="<%= !!errors.customer_id %>" required data-invoice-customer>
                         <option value=""><%= f.choose_customer %></option>
                         <% for (const c of customers) { %>
                         <option value="<%= c.id %>" <%= values.customer_id === c.id ? 'selected' : '' %> data-due-days="<%= c.due_days %>" data-final-days="<%= c.final_due_days %>" data-currency="<%= c.currency %>" data-claim="<%= c.create_claim ? '1' : '0' %>" data-parent="<%= c.parent_id || '' %>"><%= c.name %></option>
@@ -44,7 +44,7 @@
             <div>
                 <label for="payor_id" class="<%= label %>"><%= f.payor %></label>
                 <span class="relative block">
-                    <select id="payor_id" name="payor_id" class="<%= input %> appearance-none pr-9">
+                    <select id="payor_id" name="payor_id" class="<%= input %>" data-combobox>
                         <option value=""><%= f.payor_self %></option>
                         <% for (const c of customers) { %><option value="<%= c.id %>" <%= values.payor_id === c.id ? 'selected' : '' %>><%= c.name %></option><% } %>
                     </select>

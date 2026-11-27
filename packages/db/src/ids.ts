@@ -30,6 +30,14 @@ export const ID_PREFIXES = {
     ip_address: "ip",
     /** virtual_machines (DCIM) */
     virtual_machine: "vm",
+    /** dns_environments (DCIM): where zones are served, and which connector syncs them */
+    dns_environment: "dnsenv",
+    /** dns_zones (DCIM) */
+    dns_zone: "zone",
+    /** dns_records (DCIM) */
+    dns_record: "dnsrr",
+    /** dns_default_records (DCIM): records new zones in an environment start with */
+    dns_default_record: "dnsdef",
     /** webhook_endpoints: webhook explorer URLs */
     webhook_endpoint: "hook",
     /** webhook_requests: requests received on them */

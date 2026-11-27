@@ -1,0 +1,81 @@
+<%#
+    Records as a table whose rows expand into editors (loaded as fragments when a row is hovered, focused or opened).
+    include('records-table', { rows, editor_base, query, default_ttl, kind })
+      rows        records, each optionally with: address (shown instead of the name), locked, vendor, editable (defaults)
+      editor_base URL the editors live under (…/faersla or …/sjalfgefid)
+      query       extra query string for editor URLs ("" or "&vistfong=1")
+      default_ttl shown greyed for records without their own TTL (null for defaults)
+      kind        "zone" or "default"
+%>
+<% const d = t.portal.dns; const f = d.fields; %>
+<% const chevron = '<svg viewBox="0 0 20 20" class="size-4" aria-hidden="true"><path d="M7.5 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>'; %>
+<% const lock = '<svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="5" y="11" width="14" height="9" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>'; %>
+<div class="relative overflow-x-auto">
+    <table class="w-full text-left text-sm">
+        <thead class="text-xs text-black/50">
+            <tr>
+                <th class="w-10 py-2 pl-4"></th>
+                <th class="py-2 pr-3 font-medium"><%= kind === 'zone' && rows.some(r => r.address) ? d.reverse.address : f.owner %></th>
+                <th class="px-3 py-2 font-medium"><%= f.type %></th>
+                <th class="hidden px-3 py-2 text-right font-medium md:table-cell"><%= f.ttl %></th>
+                <th class="px-3 py-2 font-medium"><%= f.data %></th>
+                <th class="hidden py-2 pr-6 pl-3 lg:table-cell sm:pr-8"></th>
+            </tr>
+        </thead>
+
+        <%# Adding a record: the first row, expanding into an empty editor. %>
+        <tbody class="group/row" data-expandable>
+            <tr class="cursor-pointer transition-colors duration-200 group-hover/row:bg-yellow-50 group-data-[open=true]/row:bg-yellow-50" data-expand-toggle>
+                <td class="py-3 pl-4">
+                    <button type="button" class="grid size-7 place-items-center text-black/60" aria-expanded="false" aria-label="<%= d.actions.add_record %>"><%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %></button>
+                </td>
+                <td colspan="5" class="py-3 pr-6 font-medium text-black/70 sm:pr-8"><%= d.actions.add_record %></td>
+            </tr>
+            <tr class="hidden bg-yellow-50 group-data-[open=true]/row:table-row">
+                <td colspan="6" class="px-4 pt-2 pb-6 sm:px-8">
+                    <div class="bg-white p-5 sm:p-6" data-lazy-src="<%= editor_base %>/ny?brot=1<%= query %>"><p class="text-sm text-black/40"><%= d.loading %></p></div>
+                </td>
+            </tr>
+        </tbody>
+
+        <% let previous = null; for (const r of rows) { const first = r.name !== previous; previous = r.name; const locked = !!r.locked; %>
+        <tbody class="group/row" <%= locked ? '' : 'data-expandable' %>>
+            <tr class="<%= locked ? '' : 'cursor-pointer' %> align-top transition-colors duration-200 group-hover/row:bg-yellow-50 group-data-[open=true]/row:bg-yellow-50" <%= locked ? '' : 'data-expand-toggle' %><% if (locked) { %> title="<%= d.locked_hint %>"<% } %>>
+                <td class="py-2.5 pl-4">
+                    <% if (locked) { %>
+                    <span class="grid size-7 place-items-center text-black/30"><%- lock %></span>
+                    <% } else { %>
+                    <button type="button" class="grid size-7 place-items-center text-black/50 transition-transform duration-200 group-data-[open=true]/row:rotate-90" aria-expanded="false" aria-controls="rec-<%= r.id %>" aria-label="<%= d.actions.edit %>"><%- chevron %></button>
+                    <% } %>
+                </td>
+                <td class="py-3 pr-3 font-mono text-[13px]">
+                    <span class="inline-flex max-w-full items-center gap-1.5">
+                        <span class="break-all <%= first ? '' : 'text-black/30' %>"><%= r.address || r.name %></span>
+                        <% if (r.vendor && r.type === 'PTR') { %><%- include('vendor', { v: r.vendor }) %><% } %>
+                    </span>
+                </td>
+                <td class="px-3 py-3">
+                    <span class="inline-block bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-medium"><%= r.type %></span>
+                    <% if (kind === 'default' && r.editable === false) { %><span class="mt-1 block text-[11px] font-medium text-black/50"><%= d.locked %></span><% } %>
+                </td>
+                <td class="hidden px-3 py-3 text-right font-mono text-[13px] md:table-cell <%= r.ttl === null ? 'text-black/30' : '' %>"><%= r.ttl === null ? (default_ttl ?? '–') : r.ttl %></td>
+                <td class="px-3 py-3">
+                    <span class="inline-flex max-w-full items-center gap-1.5">
+                        <span class="font-mono text-[13px] break-all"><%= r.data %></span>
+                        <% if (r.vendor && r.type === 'AAAA') { %><%- include('vendor', { v: r.vendor }) %><% } %>
+                    </span>
+                    <% if (r.comment) { %><span class="mt-0.5 block text-xs text-black/50 lg:hidden"><%= r.comment %></span><% } %>
+                </td>
+                <td class="hidden py-3 pr-6 pl-3 text-right text-xs text-black/50 lg:table-cell sm:pr-8"><%= r.comment || '' %></td>
+            </tr>
+            <% if (!locked) { %>
+            <tr class="hidden bg-yellow-50 group-data-[open=true]/row:table-row" id="rec-<%= r.id %>">
+                <td colspan="6" class="px-4 pt-2 pb-6 sm:px-8">
+                    <div class="bg-white p-5 sm:p-6" data-lazy-src="<%= editor_base %>/<%= r.id %>?brot=1<%= query %>"><p class="text-sm text-black/40"><%= d.loading %></p></div>
+                </td>
+            </tr>
+            <% } %>
+        </tbody>
+        <% } %>
+    </table>
+</div>

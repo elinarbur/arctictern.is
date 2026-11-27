@@ -60,7 +60,7 @@
             <div>
                 <label for="country" class="<%= label %>"><%= f.country %></label>
                 <span class="relative block">
-                    <select id="country" name="country" class="<%= input %> appearance-none pr-9" aria-invalid="<%= !!errors.country %>">
+                    <select id="country" name="country" class="<%= input %>" data-combobox aria-invalid="<%= !!errors.country %>">
                         <% for (const ct of countries) { %><option value="<%= ct.code %>" <%= v('country') === ct.code ? 'selected' : '' %>><%= ct.name %></option><% } %>
                     </select>
                     <%- select_chevron %>
@@ -74,7 +74,7 @@
             <div>
                 <label for="parent_id" class="<%= label %>"><%= f.parent %></label>
                 <span class="relative block">
-                    <select id="parent_id" name="parent_id" class="<%= input %> appearance-none pr-9" aria-invalid="<%= !!errors.parent_id %>">
+                    <select id="parent_id" name="parent_id" class="<%= input %>" data-combobox aria-invalid="<%= !!errors.parent_id %>">
                         <option value=""><%= c.no_parent %></option>
                         <% for (const p of parents) { %><option value="<%= p.id %>" <%= v('parent_id') === p.id ? 'selected' : '' %>><%= p.label %><%= p.archived ? ' (' + c.archived.toLowerCase() + ')' : '' %></option><% } %>
                     </select>

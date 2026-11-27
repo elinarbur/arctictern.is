@@ -21,20 +21,13 @@ import {
     type VmRecord,
     type VmStatus,
 } from "@/src/dcim/store";
-import { portal_component } from "@/src/portal/component";
+import { dcim_page } from "@/src/portal/dcim-nav";
+import { dns_router } from "@/src/portal/dns";
 import express, { NextFunction, Request, Response } from "express";
 
-/** DCIM component of the staff portal, mounted at /bakvinnsla/dcim: IPAM (prefixes + addresses) and virtual machines. */
+/** DCIM component of the staff portal, mounted at /bakvinnsla/dcim: IPAM (prefixes + addresses), virtual machines and DNS. */
 
-const component = portal_component(
-    "dcim",
-    "/dcim",
-    [
-        { key: "ipam", path: "" },
-        { key: "vms", path: "/velar" },
-    ],
-    (t) => t.portal.dcim.nav,
-);
+const component = dcim_page;
 
 const ADDRESS_STATUSES: AddressStatus[] = ["ACTIVE", "RESERVED", "DHCP", "DEPRECATED"];
 const VM_STATUSES: VmStatus[] = ["RUNNING", "STOPPED", "PLANNED", "DECOMMISSIONED"];
@@ -649,5 +642,7 @@ router.post(
         res.redirect(303, res.locals.url(`${res.locals.component_base}/velar/${vm.id}#vistfong`));
     }),
 );
+
+router.use("/dns", dns_router);
 
 export const dcim_component = router;

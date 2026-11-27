@@ -6,6 +6,8 @@
     <head>
         <%- include('../../partials/head', { html_title: `${typeof page_title === 'string' ? page_title + ' · ' : ''}${pt.sections[current_component]}` }) %>
         <meta name="robots" content="noindex, nofollow" />
+        <%# Forms answer validation errors with 400/409 and the page showing them; htmx only swaps 2xx by default. %>
+        <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[234]..","swap":true},{"code":"5..","swap":false,"error":true}]}' />
         <%# In <head> so they load once; hx-boost only swaps <body>, and portal.js uses event delegation. %>
         <script src="/public/static/js/lib/htmx.min.js" defer></script>
         <script src="/public/static/js/portal.js?v=<%= css_version %>" defer></script>

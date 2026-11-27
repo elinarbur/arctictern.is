@@ -1,5 +1,6 @@
 import type { Dictionary } from "./is";
 import { billing_text } from "./portal-billing";
+import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
 
 export const en: Dictionary = {
@@ -537,7 +538,7 @@ export const en: Dictionary = {
             },
         },
         dcim: {
-            nav: { ipam: "IPAM", vms: "Virtual machines" },
+            nav: { ipam: "IPAM", vms: "Virtual machines", dns: "DNS" },
             prefixes: "Prefixes",
             new_prefix: "New prefix",
             edit_prefix: "Edit prefix",
@@ -643,6 +644,7 @@ export const en: Dictionary = {
         customers: billing_text.en.customers,
         invoices: billing_text.en.invoices,
         settings: settings_text.en,
+        dns: dns_text.en,
         tools: {
             nav: { webhooks: "Webhooks" },
         },

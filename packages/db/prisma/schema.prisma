@@ -61,12 +61,12 @@ enum PaymentStatus {
 /// One attempt at paying something. A payable can have many failed attempts and (normally) one AUTHORIZED.
 model Payment {
   /// "pay_…" (new_id("payment"), see src/ids.ts)
-  id                 String        @id
+  id              String       @id
   /// What was being paid: "link" (payment_link_id is set) or, later, "invoice".
-  payable_kind       String
-  payable_id         String
-  payment_link_id    String?
-  payment_link       PaymentLink?  @relation(fields: [payment_link_id], references: [id])
+  payable_kind    String
+  payable_id      String
+  payment_link_id String?
+  payment_link    PaymentLink? @relation(fields: [payment_link_id], references: [id])
 
   status             PaymentStatus
   amount             Int
@@ -77,27 +77,27 @@ model Payment {
   customer           Json
 
   /// sha256 of the encrypted card blob, so the card used after a challenge must be the one that was authenticated.
-  card_fingerprint   String
-  card_brand         String?
+  card_fingerprint String
+  card_brand       String?
 
   threeds_authentication_id String?
   threeds_transaction_id    String?
   /// The fields we got from 3DS lookup / validate (eci, cavv, pares_status, ...). No card data.
-  threeds_result     Json?
+  threeds_result            Json?
 
   verifone_transaction_id String?
   /// Verifone's transaction response, minus anything card-ish.
-  verifone_response  Json?
-  error              String?
+  verifone_response       Json?
+  error                   String?
 
-  attachments        Attachment[]
+  attachments Attachment[]
 
   /// Set when payable_kind is "invoice".
-  invoice_id         String?
-  invoice            Invoice?      @relation(fields: [invoice_id], references: [id])
+  invoice_id String?
+  invoice    Invoice? @relation(fields: [invoice_id], references: [id])
 
-  created_at         DateTime      @default(now())
-  updated_at         DateTime      @updatedAt
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
   @@index([payable_kind, payable_id])
   @@index([invoice_id])
@@ -115,19 +115,19 @@ enum AttachmentKind {
 /// A file kept with a payment link (invoice PDF) or a payment (receipt). Stored in the database; files are small.
 model Attachment {
   /// "att_…" (new_id("attachment"), see src/ids.ts)
-  id              String         @id
-  kind            AttachmentKind
-  filename        String
-  content_type    String
-  size            Int
-  data            Bytes
+  id           String         @id
+  kind         AttachmentKind
+  filename     String
+  content_type String
+  size         Int
+  data         Bytes
 
   payment_link_id String?
-  payment_link    PaymentLink?   @relation(fields: [payment_link_id], references: [id], onDelete: Cascade)
+  payment_link    PaymentLink? @relation(fields: [payment_link_id], references: [id], onDelete: Cascade)
   payment_id      String?
-  payment         Payment?       @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+  payment         Payment?     @relation(fields: [payment_id], references: [id], onDelete: Cascade)
 
-  created_at      DateTime       @default(now())
+  created_at DateTime @default(now())
 
   @@index([payment_link_id])
   @@index([payment_id])
@@ -139,15 +139,15 @@ model Attachment {
 /// An IP prefix (network), e.g. 10.20.1.0/24 or 2001:db8:1000:20::/64. Prefixes nest by containment.
 model Prefix {
   /// "net_…" (new_id("ip_prefix"), see src/ids.ts)
-  id          String    @id
+  id          String   @id
   /// Canonical CIDR with host bits cleared (see apps/web/src/dcim/ip.ts).
-  prefix      String    @unique
+  prefix      String   @unique
   description String?
   vlan        Int?
   /// Default gateway address inside the prefix, if any.
   gateway     String?
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
 
   addresses IpAddress[]
 
@@ -208,6 +208,121 @@ model VirtualMachine {
   @@map("virtual_machines")
 }
 
+// ---- DNS ---------------------------------------------------------------------------------------------
+// Zones served by the hidden primary (Knot DNS). The app renders each zone as a zone file
+// (apps/web/src/dns/zonefile.ts); an agent on the primary applies it.
+
+/// Where zones are served, and so which connector syncs them: e.g. the hidden primary (Knot DNS, through an agent
+/// running there). Each environment can use a different connector.
+model DnsEnvironment {
+  /// "dnsenv_…" (new_id("dns_environment"), see src/ids.ts)
+  id               String   @id
+  name             String   @unique
+  description      String?
+  /// How zones get there: "knot" (an agent on the server applies zone files). See apps/web/src/dns/connectors.ts.
+  connector        String   @default("knot")
+  /// Connector settings that aren't secret (e.g. server name). Secrets go encrypted elsewhere when needed.
+  config           Json     @default("{}")
+  /// Record types that can't be used in this environment's zones (empty: all allowed).
+  disallowed_types String[] @default([])
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+  updated_by       String?
+
+  zones           DnsZone[]
+  default_records DnsDefaultRecord[]
+
+  @@map("dns_environments")
+}
+
+/// A DNS zone, e.g. arctictern.is or 1.20.10.in-addr.arpa. Its SOA record is built from these fields.
+model DnsZone {
+  /// "zone_…" (new_id("dns_zone"), see src/ids.ts)
+  id             String         @id
+  environment_id String
+  environment    DnsEnvironment @relation(fields: [environment_id], references: [id], onDelete: Restrict)
+  /// Lower case, without the trailing dot. Unique within its environment.
+  name           String
+  description    String?
+  /// $TTL: records without their own TTL get this.
+  default_ttl    Int            @default(3600)
+  /// SOA MNAME: the primary's name, absolute with the trailing dot.
+  primary_ns     String
+  /// SOA RNAME as an email address (hostmaster@arctictern.is); written as hostmaster.arctictern.is. in the zone.
+  contact        String
+  refresh        Int            @default(14400)
+  retry          Int            @default(3600)
+  expire         Int            @default(1209600)
+  /// SOA MINIMUM: how long resolvers cache "no such name".
+  minimum        Int            @default(3600)
+  /// SOA serial, YYYYMMDDnn. Bumped on every change to the zone or its records.
+  serial         Int
+  created_at     DateTime       @default(now())
+  updated_at     DateTime       @updatedAt
+  updated_by     String?
+
+  records DnsRecord[]
+
+  @@unique([environment_id, name])
+  @@map("dns_zones")
+}
+
+/// A record every new zone in the environment starts with (e.g. its NS and CAA records). Same shape as DnsRecord;
+/// names are relative, so "@" is the new zone's apex.
+model DnsDefaultRecord {
+  /// "dnsdef_…" (new_id("dns_default_record"), see src/ids.ts)
+  id             String         @id
+  environment_id String
+  environment    DnsEnvironment @relation(fields: [environment_id], references: [id], onDelete: Cascade)
+  name           String
+  type           String
+  ttl            Int?
+  data           String
+  fields         Json           @default("{}")
+  comment        String?
+  metadata       String?
+  /// Off: zones get this record locked (shown, not editable or deletable in the zone), and changes here reach every
+  /// zone that has it. For things like the environment's name servers.
+  editable       Boolean        @default(true)
+  created_at     DateTime       @default(now())
+  updated_at     DateTime       @updatedAt
+
+  records DnsRecord[]
+
+  @@index([environment_id])
+  @@map("dns_default_records")
+}
+
+/// One resource record in a zone.
+model DnsRecord {
+  /// "dnsrr_…" (new_id("dns_record"), see src/ids.ts)
+  id                String            @id
+  zone_id           String
+  zone              DnsZone           @relation(fields: [zone_id], references: [id], onDelete: Cascade)
+  /// Owner name relative to the zone ("@" for the apex, "www", "*.dev"), lower case.
+  name              String
+  /// Record type as in a zone file ("A", "MX", ...; "TYPE65534" for unknown types).
+  type              String
+  /// Null: the zone's default TTL.
+  ttl               Int?
+  /// RDATA in zone file (presentation) format, e.g. "10 mail.arctictern.is." for MX.
+  data              String
+  /// The form fields `data` was built from, for editing.
+  fields            Json              @default("{}")
+  /// Written into the zone file after the record, as "; comment" (one line).
+  comment           String?
+  /// Free-form (often JSON) for tools and people; never written into the zone file.
+  metadata          String?
+  /// The environment default this record was created from, if any (locked when that default isn't editable).
+  default_record_id String?
+  default_record    DnsDefaultRecord? @relation(fields: [default_record_id], references: [id], onDelete: SetNull)
+  created_at        DateTime          @default(now())
+  updated_at        DateTime          @updatedAt
+
+  @@index([zone_id, name])
+  @@map("dns_records")
+}
+
 // ---- Webhook explorer ----------------------------------------------------------------------------
 
 /// A URL that records whatever is sent to it: /hook/<token>.
@@ -236,18 +351,18 @@ model WebhookEndpoint {
 /// One request received on a webhook URL, kept as close to what arrived as possible.
 model WebhookRequest {
   /// "hookreq_…" (new_id("webhook_request"), see src/ids.ts)
-  id           String          @id
-  endpoint_id  String
-  endpoint     WebhookEndpoint @relation(fields: [endpoint_id], references: [id], onDelete: Cascade)
-  method       String
+  id              String          @id
+  endpoint_id     String
+  endpoint        WebhookEndpoint @relation(fields: [endpoint_id], references: [id], onDelete: Cascade)
+  method          String
   /// Path and query string exactly as requested.
-  url          String
-  http_version String
+  url             String
+  http_version    String
   /// [[name, value], ...] in the order and casing they arrived (duplicates kept).
-  headers      Json
-  body         Bytes
-  ip           String?
-  received_at  DateTime        @default(now())
+  headers         Json
+  body            Bytes
+  ip              String?
+  received_at     DateTime        @default(now())
   /// The status the request was answered with.
   response_status Int?
 
@@ -262,51 +377,51 @@ model WebhookRequest {
 /// A company or person we do business with. Customers nest: a subsidiary has its parent as `parent`.
 model Customer {
   /// "cus_…" (new_id("customer"), see src/ids.ts)
-  id                       String     @id
+  id         String  @id
   /// Short number for people (shown as e.g. 1004). Ours; Payday numbers its customers separately.
-  number                   Int        @unique @default(autoincrement())
-  name                     String
+  number     Int     @unique @default(autoincrement())
+  name       String
   /// Icelandic kennitala, 10 digits without the dash (Payday: ssn). Empty for foreign customers.
-  kennitala                String?    @unique
-  vat_number               String?
+  kennitala  String? @unique
+  vat_number String?
   /// Where invoices are emailed.
-  email                    String?
-  phone                    String?
-  address                  String?
-  zip_code                 String?
-  city                     String?
+  email      String?
+  phone      String?
+  address    String?
+  zip_code   String?
+  city       String?
   /// ISO 3166 alpha-2.
-  country                  String     @default("IS")
+  country    String  @default("IS")
   /// Language of invoices and emails: "is" or "en".
-  language                 String     @default("is")
+  language   String  @default("is")
 
-  parent_id                String?
-  parent                   Customer?  @relation("Subsidiaries", fields: [parent_id], references: [id], onDelete: SetNull)
-  subsidiaries             Customer[] @relation("Subsidiaries")
+  parent_id    String?
+  parent       Customer?  @relation("Subsidiaries", fields: [parent_id], references: [id], onDelete: SetNull)
+  subsidiaries Customer[] @relation("Subsidiaries")
 
   /// Invoice defaults. Due date (gjalddagi) and final due date (eindagi) as days after the invoice date.
-  due_days                 Int        @default(0)
-  final_due_days           Int        @default(14)
-  currency                 Currency   @default(ISK)
+  due_days                 Int      @default(0)
+  final_due_days           Int      @default(14)
+  currency                 Currency @default(ISK)
   /// Create a claim (krafa) in the customer's online bank for new invoices.
-  create_claim             Boolean    @default(false)
+  create_claim             Boolean  @default(false)
   /// Send invoices as electronic (XML) invoices (Payday: sendElectronicInvoices).
-  send_electronic_invoices Boolean    @default(false)
+  send_electronic_invoices Boolean  @default(false)
   /// Printed on the customer's invoices (Payday: invoiceNotes).
   invoice_notes            String?
   /// Internal only (Payday: comment).
   notes                    String?
 
-  archived_at              DateTime?
-  payday_id                String?    @unique
-  payday_synced_at         DateTime?
+  archived_at      DateTime?
+  payday_id        String?   @unique
+  payday_synced_at DateTime?
 
-  created_at               DateTime   @default(now())
-  updated_at               DateTime   @updatedAt
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
-  contacts                 CustomerContact[]
-  invoices                 Invoice[]  @relation("InvoiceCustomer")
-  paid_invoices            Invoice[]  @relation("InvoicePayor")
+  contacts      CustomerContact[]
+  invoices      Invoice[]         @relation("InvoiceCustomer")
+  paid_invoices Invoice[]         @relation("InvoicePayor")
 
   @@index([parent_id])
   @@map("customers")
@@ -325,7 +440,7 @@ model Contact {
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
-  customers  CustomerContact[]
+  customers CustomerContact[]
 
   @@map("contacts")
 }
@@ -367,56 +482,56 @@ enum InvoiceNumberSource {
 
 model Invoice {
   /// "inv_…" (new_id("invoice"), see src/ids.ts)
-  id               String               @id
-  number           Int?
-  number_source    InvoiceNumberSource?
-  status           InvoiceStatus        @default(DRAFT)
+  id            String               @id
+  number        Int?
+  number_source InvoiceNumberSource?
+  status        InvoiceStatus        @default(DRAFT)
 
-  customer_id      String
-  customer         Customer             @relation("InvoiceCustomer", fields: [customer_id], references: [id], onDelete: Restrict)
+  customer_id String
+  customer    Customer  @relation("InvoiceCustomer", fields: [customer_id], references: [id], onDelete: Restrict)
   /// Someone else paying, e.g. the parent company (Payday: payor). Null = the customer pays.
-  payor_id         String?
-  payor            Customer?            @relation("InvoicePayor", fields: [payor_id], references: [id], onDelete: SetNull)
+  payor_id    String?
+  payor       Customer? @relation("InvoicePayor", fields: [payor_id], references: [id], onDelete: SetNull)
 
   /// Shown on the invoice (max 1024, as in Payday).
-  description      String?
+  description    String?
   /// The customer's reference, e.g. a purchase order number.
-  reference        String?
-  invoice_date     DateTime             @db.Date
+  reference      String?
+  invoice_date   DateTime @db.Date
   /// Gjalddagi
-  due_date         DateTime             @db.Date
+  due_date       DateTime @db.Date
   /// Eindagi
-  final_due_date   DateTime             @db.Date
-  currency         Currency             @default(ISK)
-  create_claim     Boolean              @default(false)
-  send_email       Boolean              @default(true)
+  final_due_date DateTime @db.Date
+  currency       Currency @default(ISK)
+  create_claim   Boolean  @default(false)
+  send_email     Boolean  @default(true)
 
   /// Totals in minor units of `currency`, recalculated from the lines on every save.
-  amount_excl_vat  Int                  @default(0)
-  amount_vat       Int                  @default(0)
-  amount_incl_vat  Int                  @default(0)
+  amount_excl_vat Int @default(0)
+  amount_vat      Int @default(0)
+  amount_incl_vat Int @default(0)
 
-  issued_at        DateTime?
-  paid_date        DateTime?            @db.Date
+  issued_at              DateTime?
+  paid_date              DateTime? @db.Date
   /// How it was paid: "card" (through /greida/reikningur), or the name/Payday id of a payment type.
-  payment_method   String?
+  payment_method         String?
   payday_payment_type_id String?
-  cancelled_date   DateTime?            @db.Date
+  cancelled_date         DateTime? @db.Date
 
   /// Unguessable id for paying by card at /greida/reikningur/<pay_token>. Set when issued.
-  pay_token        String?              @unique
+  pay_token String? @unique
 
-  payday_id        String?              @unique
+  payday_id        String?   @unique
   payday_synced_at DateTime?
   /// A change (e.g. paid by card) that still has to be sent to Payday.
-  payday_pending   Boolean              @default(false)
+  payday_pending   Boolean   @default(false)
   payday_error     String?
 
-  created_at       DateTime             @default(now())
-  updated_at       DateTime             @updatedAt
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
-  lines            InvoiceLine[]
-  payments         Payment[]
+  lines    InvoiceLine[]
+  payments Payment[]
 
   @@unique([number_source, number])
   @@index([customer_id])
@@ -481,7 +596,7 @@ model VerifoneCredential {
   updated_at DateTime @updatedAt
   updated_by String?
 
-  contracts  VerifoneContract[]
+  contracts VerifoneContract[]
 
   @@map("verifone_credentials")
 }
@@ -490,7 +605,7 @@ model VerifoneCredential {
 /// call Verifone.
 model VerifoneContract {
   /// "vfcon_…" (new_id("verifone_contract"), see src/ids.ts)
-  id                        String             @id
+  id                        String                     @id
   name                      String
   payment_provider_contract String
   threeds_contract_id       String
@@ -502,11 +617,11 @@ model VerifoneContract {
   public_key                String
   public_key_alias          String
   credential_id             String
-  credential                VerifoneCredential @relation(fields: [credential_id], references: [id], onDelete: Restrict)
+  credential                VerifoneCredential         @relation(fields: [credential_id], references: [id], onDelete: Restrict)
   /// The currencies card payments go through this contract for (ISK here, EUR on another, ...).
   currencies                VerifoneContractCurrency[]
-  created_at                DateTime           @default(now())
-  updated_at                DateTime           @updatedAt
+  created_at                DateTime                   @default(now())
+  updated_at                DateTime                   @updatedAt
   updated_by                String?
 
   @@index([credential_id])

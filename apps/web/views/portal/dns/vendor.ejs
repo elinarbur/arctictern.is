@@ -1,0 +1,12 @@
+<%# EUI-64 vendor badge. include('vendor', { v }) — v from src/dcim/oui.ts (mac, local, vendor, icon). %>
+<%
+    const d = t.portal.dns;
+    const tip = `${d.eui64} · MAC ${v.mac} · ${v.local ? d.mac_local : d.mac_vendor + ': ' + (v.vendor || d.mac_unknown)}`;
+%>
+<span class="relative z-10 inline-flex size-5 shrink-0 cursor-help items-center justify-center bg-gray-100 align-middle <%= v.local ? 'text-black/35' : 'text-black/70' %>" title="<%= tip %>" aria-label="<%= tip %>">
+    <% if (v.icon) { %>
+    <svg viewBox="0 0 24 24" class="size-3.5" fill="currentColor" aria-hidden="true"><path d="<%= v.icon.path %>" /></svg>
+    <% } else { %>
+    <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="6" y="6" width="12" height="12" /><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" /></svg>
+    <% } %>
+</span>

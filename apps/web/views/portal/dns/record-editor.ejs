@@ -1,0 +1,108 @@
+<%# Record editor (zone record or environment default). A fragment for expandable rows (?brot=1), and the body of record-form.ejs. %>
+<% const d = t.portal.dns; const f = d.fields; %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const mono = input + " font-mono text-[13px]";
+    const area = "block w-full bg-gray-100 p-3 font-mono text-[13px] leading-5 transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const msg = (k, hint) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : (hint ? `<p class="mt-1 text-xs text-black/50">${hint}</p>` : "");
+    const id = (k) => uid + '-' + k;
+    // Field values only belong to the type they were entered for.
+    const fv = (type, key) => (values.type === type && values.fields[key] !== undefined ? values.fields[key] : null);
+    const raw_types = types.filter(x => !x.fields && x.generated !== 'soa').map(x => x.type);
+    const dnssec_types = types.filter(x => x.generated === 'dnssec').map(x => x.type);
+    const suffix = zone ? '.' + zone.name : '';
+%>
+<form method="post" action="<%= action %>" novalidate autocomplete="off">
+    <div class="grid gap-5 sm:grid-cols-[2fr_1fr_1fr] sm:gap-4">
+        <div class="min-w-0">
+            <label for="<%= id('name') %>" class="<%= label %>">
+                <% if (reverse) { %><span data-show-if="as_address=1"><%= d.reverse.address %></span><span data-show-if="as_address="><%= f.owner %></span><% } else { %><%= f.owner %><% } %>
+            </label>
+            <div class="flex">
+                <input id="<%= id('name') %>" name="name" value="<%= values.name %>" class="<%= mono %> min-w-0" placeholder="<%= reverse && values.as_address ? (network ? network.replace(/\/\d+$/, '') : '') : '@' %>" aria-invalid="<%= !!errors.name %>" spellcheck="false" />
+                <% if (suffix) { %><span class="flex h-11 max-w-[50%] shrink-0 items-center truncate bg-gray-50 px-3 font-mono text-xs text-black/40" data-show-if="as_address="><%= suffix %></span><% } %>
+            </div>
+            <% if (errors.name) { %><%- msg('name') %><% } else if (reverse) { %>
+            <p class="mt-1 text-xs text-black/50" data-show-if="as_address=1"><%= d.reverse.address_hint %><%= network ? ' (' + network + ')' : '' %></p>
+            <p class="mt-1 text-xs text-black/50" data-show-if="as_address="><%= d.hints.owner %></p>
+            <% } else { %><p class="mt-1 text-xs text-black/50"><%= d.hints.owner %></p><% } %>
+            <% if (reverse) { %>
+            <label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" name="as_address" value="1" class="size-4 accent-black" <%= values.as_address ? 'checked' : '' %> /> <%= d.reverse.enter_address %></label>
+            <% } %>
+        </div>
+        <div>
+            <label for="<%= id('type') %>" class="<%= label %>"><%= f.type %></label>
+            <select id="<%= id('type') %>" name="type" class="<%= input %>" data-combobox data-search-placeholder="<%= f.type %>…" aria-invalid="<%= !!errors.type %>">
+                <% for (const g of type_options) { %>
+                <optgroup label="<%= g.label %>">
+                    <% for (const o of g.options) { %><option value="<%= o.value %>" data-description="<%= o.description %>" <%= o.disabled ? 'disabled' : '' %> <%= values.type === o.value ? 'selected' : '' %>><%= o.label %></option><% } %>
+                </optgroup>
+                <% } %>
+            </select>
+            <%- msg('type') %>
+        </div>
+        <div>
+            <label for="<%= id('ttl') %>" class="<%= label %>"><%= f.ttl %></label>
+            <input id="<%= id('ttl') %>" name="ttl" value="<%= values.ttl %>" class="<%= input %> tabular-nums" inputmode="numeric" placeholder="<%= zone ? zone.default_ttl : '' %>" aria-invalid="<%= !!errors.ttl %>" />
+            <%- msg('ttl', d.hints.ttl) %>
+        </div>
+    </div>
+
+    <%# One block of fields per structured type; only the chosen type's block is shown (and read on the server). %>
+    <% for (const def of types.filter(x => x.fields)) { %>
+    <div class="mt-5 grid gap-5 sm:grid-cols-4 sm:gap-4" data-show-if="type=<%= def.type %>">
+        <% for (const fld of def.fields) { const fid = id('f_' + def.type + '_' + fld.key); const name = 'f_' + def.type + '_' + fld.key; const val = fv(def.type, fld.key); const bad = values.type === def.type && errors['field_' + fld.key]; %>
+        <div class="min-w-0 <%= fld.wide ? 'sm:col-span-4' : (['name', 'text', 'ipv4', 'ipv6'].includes(fld.kind) ? 'sm:col-span-2' : '') %>">
+            <label for="<%= fid %>" class="<%= label %>"><%= d.field[fld.key] || fld.key %></label>
+            <% if (fld.kind === 'choice') { %>
+            <select id="<%= fid %>" name="<%= name %>" class="<%= input %>"<%= fld.choices.length > 7 ? ' data-combobox' : '' %>>
+                <% for (const [cv, cl] of fld.choices) { %><option value="<%= cv %>" <%= val === cv ? 'selected' : '' %>><%= cl %></option><% } %>
+            </select>
+            <% } else if (fld.wide) { %>
+            <textarea id="<%= fid %>" name="<%= name %>" rows="3" spellcheck="false" class="<%= area %> break-all" placeholder="<%= fld.placeholder || '' %>" aria-invalid="<%= !!bad %>"><%= val || '' %></textarea>
+            <% } else { %>
+            <input id="<%= fid %>" name="<%= name %>" value="<%= val || '' %>" class="<%= fld.kind === 'u16' || fld.kind === 'u8' ? input + ' tabular-nums' : mono %>" placeholder="<%= fld.placeholder || '' %>" aria-invalid="<%= !!bad %>" spellcheck="false" <%= fld.kind === 'u16' || fld.kind === 'u8' ? 'inputmode="numeric"' : '' %> />
+            <% } %>
+            <% if (bad) { %><p class="mt-1 text-xs text-red-600"><%= bad %></p><% } else if (fld.kind === 'name') { %><p class="mt-1 text-xs text-black/50"><%= d.hints.target %></p><% } %>
+        </div>
+        <% } %>
+    </div>
+    <% } %>
+
+    <div class="mt-5" data-show-if="type=<%= raw_types.join('|') %>">
+        <p class="mb-3 bg-yellow-100 px-4 py-3 text-sm text-black/80" data-show-if="type=<%= dnssec_types.join('|') %>"><%= d.hints.dnssec %></p>
+        <label for="<%= id('rdata') %>" class="<%= label %>"><%= d.field.rdata %></label>
+        <textarea id="<%= id('rdata') %>" name="rdata" rows="3" spellcheck="false" class="<%= area %> break-all" aria-invalid="<%= !!errors.field_rdata %>"><%= raw_types.includes(values.type) ? (values.fields.rdata || '') : '' %></textarea>
+        <% if (errors.field_rdata) { %><p class="mt-1 text-xs text-red-600"><%= errors.field_rdata %></p><% } else { %><p class="mt-1 text-xs text-black/50"><%= d.hints.rdata %></p><% } %>
+    </div>
+
+    <div class="mt-6 grid gap-5 sm:grid-cols-2 sm:gap-4">
+        <div>
+            <label for="<%= id('comment') %>" class="<%= label %>"><%= f.comment %></label>
+            <input id="<%= id('comment') %>" name="comment" value="<%= values.comment %>" class="<%= input %>" maxlength="500" />
+            <p class="mt-1 text-xs text-black/50"><%= d.hints.comment %></p>
+        </div>
+        <div>
+            <label for="<%= id('metadata') %>" class="<%= label %>"><%= f.metadata %></label>
+            <textarea id="<%= id('metadata') %>" name="metadata" rows="3" spellcheck="false" class="<%= area %>" placeholder='{ "owner": "…" }'><%= values.metadata %></textarea>
+            <p class="mt-1 text-xs text-black/50"><%= d.hints.metadata %></p>
+        </div>
+    </div>
+
+    <% if (target_kind === 'default') { %>
+    <label class="mt-5 flex items-start gap-3 text-sm">
+        <input type="checkbox" name="editable" value="1" class="mt-0.5 size-4 shrink-0 accent-black" <%= values.editable ? 'checked' : '' %> />
+        <span><span class="font-medium"><%= d.editable %></span><span class="block text-black/50"><%= d.editable_hint %></span></span>
+    </label>
+    <% } %>
+
+    <input type="hidden" name="vistfong" value="<%= values.as_address ? '1' : '' %>" />
+    <div class="mt-6 flex flex-wrap items-center gap-4">
+        <button type="submit" class="flex h-10 items-center bg-black px-4 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= editing ? d.actions.save : d.actions.create %></button>
+        <a href="<%= back %>" class="text-sm text-black/60 hover:text-black" data-collapse><%= d.actions.cancel %></a>
+        <% if (editing) { %>
+        <button type="submit" formaction="<%= action + '/eyda' %>" formnovalidate class="ml-auto h-10 px-4 text-sm font-medium text-black/60 transition-colors duration-200 hover:bg-red-50 hover:text-red-800" data-confirm="<%= d.confirm.delete_record %>"><%= d.actions.delete %></button>
+        <% } %>
+    </div>
+</form>

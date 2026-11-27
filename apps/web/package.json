@@ -9,7 +9,8 @@
         "static",
         "webroot",
         "users",
-        "tsconfig.json"
+        "tsconfig.json",
+        "data"
     ],
     "scripts": {
         "start": "nodemon --watch src --watch ../../packages/db/dist --ext ts,js,json --exec \"ts-node -r tsconfig-paths/register\" src/server.ts",
@@ -20,7 +21,9 @@
         "serve": "TS_NODE_BASEURL=./.build node -r tsconfig-paths/register .build/src/server.js",
         "serve-nt": "set TS_NODE_BASEURL=./.build && node -r tsconfig-paths/register .build/src/server.js",
         "payment-link": "ts-node -r tsconfig-paths/register scripts/create-payment-link.ts",
-        "portal:cert": "ts-node -r tsconfig-paths/register scripts/portal-cert.ts"
+        "portal:cert": "ts-node -r tsconfig-paths/register scripts/portal-cert.ts",
+        "oui:update": "node scripts/update-oui.mjs",
+        "vendor-icons:update": "node scripts/update-vendor-icons.mjs"
     },
     "author": "Kría Elínarbur <kria.elinarbur@arctictern.is>",
     "license": "UNLICENSED",
@@ -43,6 +46,7 @@
         "concurrently": "^9.2.5",
         "copyfiles": "^2.4.1",
         "nodemon": "^3.1.14",
+        "simple-icons": "16.38.1",
         "tailwindcss": "^4.3.5",
         "ts-node": "^10.9.2",
         "typescript": "^5.9.3"

@@ -1,4 +1,5 @@
 import { billing_text } from "./portal-billing";
+import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
 
 export const is = {
@@ -537,7 +538,7 @@ export const is = {
             },
         },
         dcim: {
-            nav: { ipam: "IPAM", vms: "Sýndarvélar" },
+            nav: { ipam: "IPAM", vms: "Sýndarvélar", dns: "DNS" },
             prefixes: "Netsvið",
             new_prefix: "Nýtt netsvið",
             edit_prefix: "Breyta netsviði",
@@ -643,6 +644,7 @@ export const is = {
         customers: billing_text.is.customers,
         invoices: billing_text.is.invoices,
         settings: settings_text.is,
+        dns: dns_text.is,
         tools: {
             nav: { webhooks: "Vefkrókar" },
         },

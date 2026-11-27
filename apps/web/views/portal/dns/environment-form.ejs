@@ -1,0 +1,92 @@
+<% const d = t.portal.dns; const title = editing ? editing.name : d.new_environment; %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const err = (k) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : "";
+    const listbox = "block h-64 w-full bg-gray-100 p-1 font-mono text-[13px] focus:outline-none [&>option]:px-2 [&>option]:py-1 [&>option:checked]:bg-yellow-300 [&>option:checked]:text-black";
+    const here = editing ? url(dns_base + '/umhverfi/' + editing.id) : null;
+%>
+<%- include('../partials/top', { page_title: title }) %>
+
+<a href="<%= url(dns_base) %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= d.title %>
+</a>
+
+<div class="mt-3 flex max-w-4xl flex-wrap items-center justify-between gap-4">
+    <h1 class="text-2xl font-semibold"><%= title %></h1>
+    <% if (editing) { %>
+    <form method="post" action="<%= here + '/eyda' %>" hx-confirm="<%= d.confirm.delete_environment %>">
+        <button type="submit" class="h-10 bg-white px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= d.actions.delete %></button>
+    </form>
+    <% } %>
+</div>
+
+<% if (errors.form) { %><p class="mt-4 max-w-4xl bg-red-50 px-4 py-3 text-sm text-red-900" role="alert"><%= errors.form %></p><% } %>
+
+<form method="post" action="<%= editing ? here : url(dns_base + '/umhverfi') %>" class="mt-6 max-w-4xl bg-white p-6 sm:p-8" novalidate>
+    <div class="space-y-5">
+        <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <div>
+                <label for="name" class="<%= label %>"><%= d.fields.name %></label>
+                <input id="name" name="name" value="<%= values.name %>" class="<%= input %>" placeholder="Hidden primary" aria-invalid="<%= !!errors.name %>" autocomplete="off" />
+                <%- err('name') %>
+            </div>
+            <div>
+                <label for="connector" class="<%= label %>"><%= d.fields.connector %></label>
+                <select id="connector" name="connector" class="<%= input %>" data-combobox aria-invalid="<%= !!errors.connector %>">
+                    <% for (const c of connectors) { %><option value="<%= c.key %>" data-description="<%= d.connectors[c.key] %>" <%= values.connector === c.key ? 'selected' : '' %>><%= c.name %></option><% } %>
+                </select>
+                <% if (errors.connector) { %><%- err('connector') %><% } else { %><p class="mt-1 text-xs text-black/50"><%= d.hints.connector %></p><% } %>
+            </div>
+        </div>
+        <div>
+            <label for="description" class="<%= label %>"><%= d.fields.description %></label>
+            <input id="description" name="description" value="<%= values.description %>" class="<%= input %>" autocomplete="off" />
+        </div>
+        <% for (const c of connectors) { %>
+        <p class="bg-gray-50 px-4 py-3 text-sm text-black/70" data-show-if="connector=<%= c.key %>"><%= d.connectors[c.key] %></p>
+        <% } %>
+
+        <%# Allowed record types: two list boxes; whatever is in the right one is submitted as "disallowed". %>
+        <fieldset data-dual-list>
+            <legend class="text-sm font-semibold"><%= d.allowed_types %></legend>
+            <p class="mt-0.5 text-xs text-black/50"><%= d.allowed_hint %></p>
+            <div class="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                <label class="block min-w-0">
+                    <span class="mb-1.5 block text-xs text-black/50"><%= d.allowed_types %> <span class="tabular-nums" data-dual-count="from"></span></span>
+                    <select multiple class="<%= listbox %>" data-dual-from aria-label="<%= d.allowed_types %>">
+                        <% all_types.forEach((ty, i) => { if (!values.disallowed.includes(ty)) { %><option value="<%= ty %>" data-order="<%= i %>"><%= ty %></option><% } }) %>
+                    </select>
+                </label>
+                <div class="flex flex-col gap-2 pt-5">
+                    <button type="button" class="grid size-10 place-items-center bg-gray-100 transition-colors duration-200 hover:bg-gray-200" data-dual-move="out" title="<%= d.move_out %>" aria-label="<%= d.move_out %>"><%- include('../partials/icon', { name: 'arrow-right', cls: 'size-4' }) %></button>
+                    <button type="button" class="grid size-10 place-items-center bg-gray-100 transition-colors duration-200 hover:bg-gray-200" data-dual-move="in" title="<%= d.move_in %>" aria-label="<%= d.move_in %>"><%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %></button>
+                </div>
+                <label class="block min-w-0">
+                    <span class="mb-1.5 block text-xs text-black/50"><%= d.disallowed_types %> <span class="tabular-nums" data-dual-count="to"></span></span>
+                    <select multiple name="disallowed" class="<%= listbox %>" data-dual-to aria-label="<%= d.disallowed_types %>">
+                        <% all_types.forEach((ty, i) => { if (values.disallowed.includes(ty)) { %><option value="<%= ty %>" data-order="<%= i %>"><%= ty %></option><% } }) %>
+                    </select>
+                </label>
+            </div>
+        </fieldset>
+    </div>
+    <div class="mt-8 flex items-center gap-4">
+        <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= editing ? d.actions.save : d.actions.create %></button>
+        <a href="<%= url(dns_base) %>" class="text-sm text-black/60 hover:text-black"><%= d.actions.cancel %></a>
+    </div>
+</form>
+
+<section class="mt-4 max-w-4xl bg-white pb-3" id="sjalfgefid">
+    <div class="px-6 pt-6 pb-2 sm:px-8">
+        <h2 class="text-lg font-semibold"><%= d.defaults %></h2>
+        <p class="mt-0.5 text-sm text-black/60"><%= d.defaults_hint %></p>
+    </div>
+    <% if (!editing) { %>
+    <p class="px-6 pb-3 text-sm text-black/50 sm:px-8"><%= d.save_environment_first %></p>
+    <% } else { %>
+    <%- include('records-table', { rows: defaults, editor_base: here + '/sjalfgefid', query: '', default_ttl: null, kind: 'default' }) %>
+    <% } %>
+</section>
+
+<%- include('../partials/bottom') %>

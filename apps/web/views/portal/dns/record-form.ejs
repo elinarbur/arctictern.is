@@ -1,0 +1,16 @@
+<%# A record editor as a page: opened directly, or a form came back with errors. %>
+<% const d = t.portal.dns; const title = editing ? d.actions.edit + ': ' + editing.type : d.actions.add_record; %>
+<%- include('../partials/top', { page_title: title }) %>
+
+<a href="<%= back %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %>
+    <% if (zone) { %><span class="font-mono"><%= zone.name %></span><% } else { %><%= env.name %><% } %>
+</a>
+
+<h1 class="mt-3 text-2xl font-semibold"><%= title %></h1>
+
+<div class="mt-6 max-w-4xl bg-white p-6 sm:p-8">
+    <%- include('record-editor') %>
+</div>
+
+<%- include('../partials/bottom') %>
