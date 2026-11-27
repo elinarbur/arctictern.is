@@ -2,65 +2,160 @@ import {
     checkCsr,
     createAttributeCertificate,
     createAuthority,
+    createCaRequest,
     encodeCert,
     generateKeyPair,
+    issuedBy,
     issueClientCertificate,
     keyIdOf,
     parseAttributeCertificate,
+    pemBlocks,
     privateKeyPem,
+    sameKey,
     signerFromPem,
+    toPem,
     x509,
     type KeyType,
     type Signer,
 } from "@arctictern/x509";
-import { active_authority_row, create_authority, create_credential, type AuthorityRow, type CredentialRow } from "@/src/api/store";
+import {
+    can_issue,
+    create_authority,
+    create_credential,
+    default_authority,
+    get_authority,
+    list_authorities,
+    update_authority,
+    type AuthorityRow,
+    type CredentialRow,
+} from "@/src/api/store";
 import { decrypt, encrypt } from "@/src/settings/secrets";
 import { createHash } from "crypto";
 
 /**
- * Issuing API credentials. The API CA is created the first time it's needed (its key encrypted with
- * SETTINGS_ENCRYPTION_KEY); it signs two kinds of credential:
+ * Issuing API credentials, and the CAs that sign them. A CA is either:
+ *
+ *   self-signed   made here, key and certificate (the first one is made automatically when it's first needed)
+ *   external      the key is made here with a CSR; your own root signs it and the certificate is attached here
+ *                 (`attach_certificate`). Until then it's pending and can't sign anything.
+ *
+ * Every CA's key is stored encrypted with SETTINGS_ENCRYPTION_KEY. CAs sign two kinds of credential:
  *
  *   client certificate     for mTLS (mtls.arctictern.is/api) and CMS-signed requests. Its key is generated here
  *                          and handed over once, or comes from a CSR so it never leaves the client.
  *   attribute certificate  a bearer token for "Authorization: x509 <token>": holder DN, audience, roles and
- *                          groups, signed by the CA. Shown once; only its fingerprint is kept.
+ *                          groups, signed by the CA. Kept encrypted, so it can be viewed and downloaded again here.
  */
 
-const CA_NAME = "CN=Arctic Tern API CA, O=Arctic Tern ehf., C=IS";
-const CA_DAYS = 3650;
+const DEFAULT_CA_NAME = "CN=Arctic Tern API CA, O=Arctic Tern ehf., C=IS";
 const KEY_PURPOSE = "api_authorities.private_key";
+const TOKEN_PURPOSE = "api_credentials.token";
 
 /** Our API's audience: what attribute certificates must be "for" (targetInformation). */
 export const api_audience = () => process.env.API_AUDIENCE ?? `${(process.env.PUBLIC_URL ?? "https://arctictern.is").replace(/\/+$/, "")}/api`;
+
+export const sha256_hex = (der: Uint8Array) => createHash("sha256").update(der).digest("hex");
+const serial_of = (hex: string) => hex.toLowerCase().replace(/^0+(?=.)/, "");
+
+// ---- CAs --------------------------------------------------------------------------------------------
 
 /** The CA's signing key, from its encrypted row. */
 export const authority_signer = async (row: AuthorityRow): Promise<Signer> => {
     const key = decrypt(row.private_key, KEY_PURPOSE);
     if (!key) throw new Error("The API CA's key can't be decrypted (has SETTINGS_ENCRYPTION_KEY changed?)");
+    if (!row.certificate) throw new Error("This CA has no certificate yet");
     return signerFromPem(row.certificate, key);
 };
 
-/** The active API CA, made on first use. */
-export const active_authority = async (): Promise<{ row: AuthorityRow; signer: Signer }> => {
-    let row = await active_authority_row();
-    if (!row) {
-        const ca = await createAuthority({ name: CA_NAME, days: CA_DAYS });
-        row = await create_authority({
-            name: CA_NAME,
+export const create_self_signed_authority = async (opts: { name: string; key_type: KeyType; days: number; make_default: boolean }) => {
+    const ca = await createAuthority({ name: opts.name, days: opts.days, keyType: opts.key_type });
+    return create_authority(
+        {
+            kind: "SELF_SIGNED",
+            name: ca.cert.subject,
             certificate: ca.cert.toString("pem"),
+            csr: null,
+            chain: null,
             private_key: encrypt(ca.keyPem, KEY_PURPOSE),
+            key_type: opts.key_type,
             key_id: await keyIdOf(ca.cert),
             not_after: ca.cert.notAfter,
-        });
+        },
+        opts.make_default,
+    );
+};
+
+/** A CA whose certificate your own root will sign: key + CSR now, certificate later. */
+export const create_external_authority = async (opts: { name: string; key_type: KeyType; make_default: boolean }) => {
+    const req = await createCaRequest({ name: opts.name, keyType: opts.key_type });
+    // The key ID of the key itself; replaced by the signed certificate's SKI (which the root may set) on attach.
+    const key_id = Buffer.from(await req.csr.publicKey.getKeyIdentifier()).toString("hex");
+    return create_authority(
+        {
+            kind: "EXTERNAL",
+            name: req.csr.subject,
+            certificate: null,
+            csr: req.csr.toString("pem"),
+            chain: null,
+            private_key: encrypt(req.keyPem, KEY_PURPOSE),
+            key_type: opts.key_type,
+            key_id,
+            not_after: null,
+        },
+        opts.make_default,
+    );
+};
+
+export type AttachError = "no_certificate" | "wrong_key" | "not_ca" | "no_cert_sign" | "expired" | "chain_mismatch";
+
+/**
+ * Attaches the certificate your root signed for an EXTERNAL CA. The pasted text may be a bundle: the certificate
+ * for our key is the CA's, the rest is kept as its chain (and must actually sign it, if its issuer is there).
+ */
+export const attach_certificate = async (authority: AuthorityRow, bundle: string): Promise<{ ok: true } | { ok: false; error: AttachError }> => {
+    const certs = pemBlocks(bundle).map((der) => new x509.X509Certificate(new Uint8Array(der)));
+    if (!certs.length) return { ok: false, error: "no_certificate" };
+    const csr = new x509.Pkcs10CertificateRequest(authority.csr!);
+    let own: x509.X509Certificate | undefined;
+    for (const c of certs) if (await sameKey(c.publicKey, csr.publicKey)) own = c;
+    if (!own) return { ok: false, error: "wrong_key" };
+    const basic = own.getExtension(x509.BasicConstraintsExtension);
+    if (!basic?.ca) return { ok: false, error: "not_ca" };
+    const usage = own.getExtension(x509.KeyUsagesExtension);
+    if (usage && !(usage.usages & x509.KeyUsageFlags.keyCertSign)) return { ok: false, error: "no_cert_sign" };
+    if (own.notAfter < new Date()) return { ok: false, error: "expired" };
+    const chain = certs.filter((c) => c !== own);
+    const parent = chain.find((c) => c.subject === own!.issuer);
+    if (parent && !(await issuedBy(own, parent))) return { ok: false, error: "chain_mismatch" };
+
+    await update_authority(authority.id, {
+        name: own.subject,
+        certificate: own.toString("pem"),
+        chain: chain.length ? chain.map((c) => c.toString("pem")).join("") : null,
+        key_id: await keyIdOf(own),
+        not_after: own.notAfter,
+    });
+    return { ok: true };
+};
+
+/**
+ * The CA to issue with: the one asked for (if it can issue), else the default. With no CAs at all, a self-signed
+ * default is made, so issuing the first key needs no setup.
+ */
+export const issuing_authority = async (id?: string | null): Promise<{ row: AuthorityRow; signer: Signer }> => {
+    const chosen = id ? await get_authority(id) : null;
+    let row = chosen && can_issue(chosen) ? chosen : await default_authority();
+    if (!row && !(await list_authorities()).length) {
+        row = await create_self_signed_authority({ name: DEFAULT_CA_NAME, key_type: "ec-p256", days: 3650, make_default: true });
     }
+    if (!row) throw new Error("No CA can issue credentials: make one, or make one the default");
     return { row, signer: await authority_signer(row) };
 };
 
-export const sha256_hex = (der: Uint8Array) => createHash("sha256").update(der).digest("hex");
-const serial_of = (hex: string) => hex.toLowerCase().replace(/^0+(?=.)/, "");
+// ---- Credentials ------------------------------------------------------------------------------------
 
 type Common = {
+    authority_id: string | null;
     name: string;
     description: string | null;
     holder_dn: string;
@@ -77,7 +172,7 @@ export type IssuedClientCertificate = { credential: CredentialRow; certificate_p
 export const issue_client_certificate = async (
     opts: Common & { key: { generate: KeyType } | { csr_public_key: x509.PublicKey }; allow_mtls: boolean; allow_signed: boolean },
 ): Promise<IssuedClientCertificate> => {
-    const { row: authority, signer } = await active_authority();
+    const { row: authority, signer } = await issuing_authority(opts.authority_id);
     let private_key_pem: string | null = null;
     let public_key: x509.PublicKey | CryptoKey;
     if ("generate" in opts.key) {
@@ -102,6 +197,7 @@ export const issue_client_certificate = async (
         fingerprint: sha256_hex(der),
         key_id: await keyIdOf(cert),
         certificate: cert.toString("pem"),
+        token: null,
         key_source: "generate" in opts.key ? "generated" : "csr",
         allow_mtls: opts.allow_mtls,
         allow_signed: opts.allow_signed,
@@ -114,15 +210,16 @@ export const issue_client_certificate = async (
 
 export type IssuedAttributeCertificate = { credential: CredentialRow; token: string; der: Uint8Array };
 
-/** An attribute certificate: the bearer token for "Authorization: x509 <token>". Only its fingerprint is kept. */
+/** An attribute certificate: the bearer token for "Authorization: x509 <token>". */
 export const issue_attribute_certificate = async (opts: Common): Promise<IssuedAttributeCertificate> => {
-    const { row: authority, signer } = await active_authority();
+    const { row: authority, signer } = await issuing_authority(opts.authority_id);
     const der = new Uint8Array(
         await createAttributeCertificate({
             signer,
             holder: { kind: "dn", value: opts.holder_dn },
             attributes: [...opts.roles.map((value) => ({ type: "role" as const, value })), ...opts.groups.map((value) => ({ type: "group" as const, value }))],
-            minutes: Math.round(opts.days * 1440),
+            // Never past the CA's own expiry.
+            minutes: Math.min(Math.round(opts.days * 1440), Math.floor((authority.not_after!.getTime() - Date.now()) / 60_000)),
             targets: opts.audience,
         }),
     );
@@ -141,6 +238,7 @@ export const issue_attribute_certificate = async (opts: Common): Promise<IssuedA
         fingerprint: sha256_hex(der),
         key_id: null,
         certificate: null,
+        token: encrypt(toPem(der, "ATTRIBUTE CERTIFICATE"), TOKEN_PURPOSE),
         key_source: null,
         allow_mtls: false,
         allow_signed: false,
@@ -149,6 +247,14 @@ export const issue_attribute_certificate = async (opts: Common): Promise<IssuedA
         created_by: opts.created_by,
     });
     return { credential, token: encodeCert(der), der };
+};
+
+/** A stored bearer token, decrypted: its DER (for viewing) and its x509url form (what goes in the header). */
+export const credential_token = (c: CredentialRow) => {
+    if (!c.token) return null;
+    const pem = decrypt(c.token, TOKEN_PURPOSE);
+    const der = pem ? pemBlocks(pem, "ATTRIBUTE CERTIFICATE")[0] : null;
+    return der ? { pem: pem!, der: new Uint8Array(der), encoded: encodeCert(der) } : null;
 };
 
 export { checkCsr };

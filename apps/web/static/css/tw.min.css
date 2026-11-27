@@ -615,6 +615,9 @@
   .max-w-\[12rem\] {
     max-width: 12rem;
   }
+  .max-w-\[14rem\] {
+    max-width: 14rem;
+  }
   .max-w-\[16rem\] {
     max-width: 16rem;
   }
@@ -705,6 +708,9 @@
   }
   .grid-cols-\[max-content_minmax\(0\,1fr\)\] {
     grid-template-columns: max-content minmax(0,1fr);
+  }
+  .grid-cols-\[minmax\(0\,1fr\)\] {
+    grid-template-columns: minmax(0,1fr);
   }
   .grid-cols-\[minmax\(0\,1fr\)_4\.5rem_8rem_5\.5rem_4\.5rem_7\.5rem_2rem\] {
     grid-template-columns: minmax(0,1fr) 4.5rem 8rem 5.5rem 4.5rem 7.5rem 2rem;
@@ -1354,6 +1360,9 @@
   .text-yellow-300 {
     color: var(--color-yellow-300);
   }
+  .uppercase {
+    text-transform: uppercase;
+  }
   .tabular-nums {
     --tw-numeric-spacing: tabular-nums;
     font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
@@ -1363,6 +1372,12 @@
   }
   .underline {
     text-decoration-line: underline;
+  }
+  .decoration-black\/20 {
+    text-decoration-color: color-mix(in srgb, #000 20%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      text-decoration-color: color-mix(in oklab, var(--color-black) 20%, transparent);
+    }
   }
   .underline-offset-2 {
     text-underline-offset: 2px;
@@ -1573,6 +1588,9 @@
     .hover\:underline:hover {
       text-decoration-line: underline;
     }
+    .hover\:decoration-black:hover {
+      text-decoration-color: var(--color-black);
+    }
     .hover\:outline-yellow-300:hover {
       outline-color: var(--color-yellow-300);
     }
@@ -1750,6 +1768,9 @@
     .sm\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
+    .sm\:grid-cols-6 {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
     .sm\:grid-cols-\[1fr_2fr\] {
       grid-template-columns: 1fr 2fr;
     }
@@ -1906,6 +1927,9 @@
   @media (width >= 80rem) {
     .xl\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .xl\:grid-cols-\[minmax\(0\,30rem\)_minmax\(0\,1fr\)\] {
+      grid-template-columns: minmax(0,30rem) minmax(0,1fr);
     }
   }
   .\[\&\:\:-webkit-details-marker\]\:hidden::-webkit-details-marker {

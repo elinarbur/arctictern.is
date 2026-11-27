@@ -204,6 +204,10 @@ export interface ParsedAttributeCertificate {
   /** Extensions marked critical that this parser doesn't understand (a verifier must refuse these). */
   unknownCritical: string[];
   signatureAlgorithm: string;
+  /** Version as written in the certificate (RFC 5755: always 2). */
+  version: number;
+  /** The signature, hex. */
+  signatureValue: string;
 }
 
 const stripZeros = (h: string) => h.replace(/^0+(?=.)/, "");
@@ -227,6 +231,8 @@ export function parseAttributeCertificate(der: Uint8Array): ParsedAttributeCerti
     other: {},
     unknownCritical: [],
     signatureAlgorithm: ac.signatureAlgorithm.algorithm,
+    version: Number(i.version) + 1,
+    signatureValue: hex(ac.signatureValue),
   };
   for (const a of i.attributes) {
     if (a.type === id_at_role) out.roles.push(...a.values.map((v) => roleValue(AsnConvert.parse(v, RoleSyntax).roleName)));

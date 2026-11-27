@@ -48,10 +48,18 @@
         </fieldset>
 
         <div>
-            <label for="holder_dn" class="<%= label %>"><%= f.holder %></label>
-            <input id="holder_dn" name="holder_dn" value="<%= v('holder_dn') %>" class="<%= mono %>" placeholder="CN=dns-agent, O=Arctic Tern ehf." aria-invalid="<%= !!errors.holder_dn %>" spellcheck="false" />
-            <%- msg('holder_dn', a.hints.holder) %>
+            <label for="authority_id" class="<%= label %>"><%= a.ca_field %></label>
+            <% if (no_authorities) { %>
+            <p class="bg-gray-50 px-3 py-3 text-sm text-black/60"><%= a.hints.authority %></p>
+            <% } else { %>
+            <select id="authority_id" name="authority_id" class="<%= input %>" aria-invalid="<%= !!errors.authority_id %>">
+                <% for (const x of issuers) { %><option value="<%= x.id %>" <%= values.authority_id === x.id ? 'selected' : '' %>><%= x.name %><%= x.is_default ? ' (' + a.authorities.default.toLowerCase() + ')' : '' %></option><% } %>
+            </select>
+            <%- msg('authority_id') %>
+            <% } %>
         </div>
+
+        <%- include('dn-fields', { values, errors, legend: f.holder, hint: a.hints.holder, cn_placeholder: v('name') || 'dns-agent' }) %>
         <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
             <div>
                 <label for="roles" class="<%= label %>"><%= f.roles %></label>

@@ -126,3 +126,36 @@ export function normalizeDn(dn: string): string | null {
     return null;
   }
 }
+
+/** DER -> PEM with the given label ("CERTIFICATE", "ATTRIBUTE CERTIFICATE", ...). */
+export const toPem = (der: Uint8Array, label: string) =>
+  `-----BEGIN ${label}-----\n${Buffer.from(der).toString("base64").match(/.{1,64}/g)!.join("\n")}\n-----END ${label}-----\n`;
+
+/** All PEM blocks with this label in a bundle, as DER. */
+export const pemBlocks = (text: string, label = "CERTIFICATE"): Buffer[] =>
+  [...text.matchAll(new RegExp(`-----BEGIN ${label}-----([\\s\\S]+?)-----END ${label}-----`, "g"))].map((m) => Buffer.from(m[1].replace(/\s+/g, ""), "base64"));
+
+/**
+ * A key pair and a certificate signing request for a CA that someone else (your own root) will sign. The request
+ * asks for CA rights: basicConstraints cA (path length 0) and keyCertSign/cRLSign.
+ */
+export async function createCaRequest(opts: { name: string; keyType?: KeyType }) {
+  const keyType = opts.keyType ?? "ec-p256";
+  const keys = await generateKeyPair(keyType);
+  const csr = await x509.Pkcs10CertificateRequestGenerator.create({
+    name: opts.name,
+    keys,
+    signingAlgorithm: algorithmFor(keyType).sign,
+    extensions: [
+      new x509.BasicConstraintsExtension(true, 0, true),
+      new x509.KeyUsagesExtension(x509.KeyUsageFlags.keyCertSign | x509.KeyUsageFlags.cRLSign | x509.KeyUsageFlags.digitalSignature, true),
+      await x509.SubjectKeyIdentifierExtension.create(keys.publicKey),
+    ],
+  });
+  return { csr, privateKey: keys.privateKey, keyPem: await privateKeyPem(keys.privateKey) };
+}
+
+/** Whether two public keys are the same (compares their SubjectPublicKeyInfo). */
+export async function sameKey(a: x509.PublicKey, b: x509.PublicKey) {
+  return Buffer.from(a.rawData).equals(Buffer.from(b.rawData));
+}

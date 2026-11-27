@@ -651,24 +651,41 @@ model VerifoneContractCurrency {
 // "Authorization: x509 …"), all issued by an API CA that Bakvinnsla keeps. A credential is only accepted while its
 // row here is active, which is how revocation works. See apps/web/src/api/.
 
-/// An API CA. One is active and issues new credentials; older ones stay so their credentials keep verifying.
+/// An API CA: either self-signed (made by the app), or EXTERNAL: the app makes the key and a CSR, your own root
+/// signs it, and the signed certificate is uploaded (until then it's pending: certificate is null). The default one
+/// issues new credentials unless another is chosen; inactive ones issue nothing new, but what they issued still works.
 model ApiAuthority {
   /// "apica_…" (new_id("api_authority"), see src/ids.ts)
-  id          String   @id
+  id          String           @id
+  kind        ApiAuthorityKind @default(SELF_SIGNED)
+  /// Subject DN.
   name        String
-  /// The CA certificate (public), PEM.
-  certificate String
+  /// The CA certificate (public), PEM. Null while an EXTERNAL CA waits for its signed certificate.
+  certificate String?
+  /// EXTERNAL: the certificate signing request for your root to sign, PEM.
+  csr         String?
+  /// EXTERNAL: certificates above this CA (intermediates, root), PEM bundle, if given.
+  chain       String?
   /// PKCS#8 private key, encrypted with SETTINGS_ENCRYPTION_KEY.
   private_key String
+  key_type    String?
   /// Subject key identifier (hex): how attribute certificates and client certificates point back at it.
-  key_id      String   @unique
-  active      Boolean  @default(true)
-  not_after   DateTime
-  created_at  DateTime @default(now())
+  key_id      String           @unique
+  /// Issues new credentials (when chosen). Off: retired, but its credentials keep working.
+  active      Boolean          @default(true)
+  /// The CA new credentials are issued by unless another is chosen. At most one.
+  is_default  Boolean          @default(false)
+  not_after   DateTime?
+  created_at  DateTime         @default(now())
 
   credentials ApiCredential[]
 
   @@map("api_authorities")
+}
+
+enum ApiAuthorityKind {
+  SELF_SIGNED
+  EXTERNAL
 }
 
 enum ApiCredentialKind {
@@ -701,6 +718,9 @@ model ApiCredential {
   key_id        String?           @unique
   certificate   String?
   /// "generated" (key made here, handed over once) or "csr" (key never left the client).
+  /// Attribute certificates: the token itself (PEM), encrypted, so it can be viewed and downloaded again in
+  /// Bakvinnsla. Null for tokens issued before this was kept.
+  token         String?
   key_source    String?
   allow_mtls    Boolean           @default(false)
   allow_signed  Boolean           @default(false)

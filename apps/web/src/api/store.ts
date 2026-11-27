@@ -7,17 +7,28 @@ import { demo_mode } from "@/src/payments/store";
  * setting `revoked_at`.
  */
 
+export type AuthorityKind = "SELF_SIGNED" | "EXTERNAL";
+
 export type AuthorityRow = {
     id: string;
+    kind: AuthorityKind;
     name: string;
-    certificate: string;
+    /** Null while an EXTERNAL CA waits for its signed certificate. */
+    certificate: string | null;
+    csr: string | null;
+    chain: string | null;
     /** Encrypted PKCS#8 PEM (src/settings/secrets.ts). */
     private_key: string;
+    key_type: string | null;
     key_id: string;
     active: boolean;
-    not_after: Date;
+    is_default: boolean;
+    not_after: Date | null;
     created_at: Date;
 };
+
+/** A CA that can sign right now: has its certificate, is switched on, and hasn't expired. */
+export const can_issue = (a: AuthorityRow, now = new Date()) => !!a.certificate && a.active && !!a.not_after && a.not_after > now;
 
 export type CredentialKind = "CLIENT_CERTIFICATE" | "ATTRIBUTE_CERTIFICATE";
 
@@ -35,6 +46,8 @@ export type CredentialRow = {
     fingerprint: string;
     key_id: string | null;
     certificate: string | null;
+    /** Attribute certificates: the token (PEM), encrypted. */
+    token: string | null;
     key_source: string | null;
     allow_mtls: boolean;
     allow_signed: boolean;
@@ -53,34 +66,61 @@ const demo = { authorities: [] as AuthorityRow[], credentials: [] as CredentialR
 
 // ---- Authorities ----------------------------------------------------------------------------------
 
+/** Every CA: the default first, then by when it was made. */
 export const list_authorities = async (): Promise<AuthorityRow[]> => {
-    if (demo_mode()) return [...demo.authorities];
-    return db().apiAuthority.findMany({ orderBy: { created_at: "asc" } });
+    const rows = demo_mode() ? [...demo.authorities] : await db().apiAuthority.findMany();
+    return rows.sort((a, b) => Number(b.is_default) - Number(a.is_default) || +a.created_at - +b.created_at);
 };
 
-export const active_authority_row = async (): Promise<AuthorityRow | null> => {
-    if (demo_mode()) return demo.authorities.find((a) => a.active) ?? null;
-    return db().apiAuthority.findFirst({ where: { active: true }, orderBy: { created_at: "desc" } });
+/** The CA new credentials come from unless another is chosen. */
+export const default_authority = async (): Promise<AuthorityRow | null> => {
+    const all = await list_authorities();
+    return all.find((a) => a.is_default && can_issue(a)) ?? null;
 };
 
+/** A CA by its subject key identifier (only ones with a certificate can have signed anything). */
 export const authority_by_key_id = async (key_id: string): Promise<AuthorityRow | null> => {
-    if (demo_mode()) return demo.authorities.find((a) => a.key_id === key_id) ?? null;
-    return db().apiAuthority.findUnique({ where: { key_id } });
+    const a = demo_mode() ? (demo.authorities.find((a) => a.key_id === key_id) ?? null) : await db().apiAuthority.findUnique({ where: { key_id } });
+    return a?.certificate ? a : null;
 };
 
 export const get_authority = async (id: string): Promise<AuthorityRow | null> => {
+    if (!is_id(id, "api_authority")) return null;
     if (demo_mode()) return demo.authorities.find((a) => a.id === id) ?? null;
     return db().apiAuthority.findUnique({ where: { id } });
 };
 
-export const create_authority = async (row: Omit<AuthorityRow, "id" | "created_at" | "active">): Promise<AuthorityRow> => {
-    const data = { id: new_id("api_authority"), ...row, active: true };
+export const create_authority = async (row: Omit<AuthorityRow, "id" | "created_at" | "active" | "is_default">, make_default: boolean): Promise<AuthorityRow> => {
+    const data = { id: new_id("api_authority"), ...row, active: true, is_default: false };
+    let created: AuthorityRow;
     if (demo_mode()) {
-        const created = { ...data, created_at: new Date() };
+        created = { ...data, created_at: new Date() };
         demo.authorities.push(created);
-        return created;
+    } else {
+        created = await db().apiAuthority.create({ data });
     }
-    return db().apiAuthority.create({ data });
+    if (make_default) await set_default_authority(created.id);
+    return (await get_authority(created.id))!;
+};
+
+export const update_authority = async (id: string, data: Partial<Pick<AuthorityRow, "name" | "certificate" | "chain" | "key_id" | "not_after" | "active">>) => {
+    if (demo_mode()) {
+        const a = demo.authorities.find((a) => a.id === id);
+        if (a) Object.assign(a, data);
+        return;
+    }
+    await db().apiAuthority.update({ where: { id }, data });
+};
+
+export const set_default_authority = async (id: string) => {
+    if (demo_mode()) {
+        for (const a of demo.authorities) a.is_default = a.id === id;
+        return;
+    }
+    await db().$transaction([
+        db().apiAuthority.updateMany({ where: { is_default: true, NOT: { id } }, data: { is_default: false } }),
+        db().apiAuthority.update({ where: { id }, data: { is_default: true } }),
+    ]);
 };
 
 // ---- Credentials ----------------------------------------------------------------------------------

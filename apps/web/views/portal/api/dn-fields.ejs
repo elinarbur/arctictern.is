@@ -1,0 +1,31 @@
+<%#
+    A distinguished name as separate fields (dn_cn, dn_o, ...); src/portal/api-keys.ts puts them together.
+    Locals: values, errors, legend, hint, cn_placeholder.
+%>
+<%
+    const df = t.portal.api_keys.dn;
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const small = "mb-1 block text-xs text-black/50";
+    const v = (k) => typeof values[k] === 'string' ? values[k] : '';
+    const fields = [
+        ['cn', 'sm:col-span-4', cn_placeholder],
+        ['c', 'sm:col-span-2', 'IS'],
+        ['o', 'sm:col-span-3', ''],
+        ['ou', 'sm:col-span-3', ''],
+        ['l', 'sm:col-span-3', ''],
+        ['st', 'sm:col-span-3', ''],
+    ];
+%>
+<fieldset>
+    <legend class="mb-1.5 block text-sm text-black/60"><%= legend %></legend>
+    <div class="grid gap-3 sm:grid-cols-6">
+        <% for (const [k, span, placeholder] of fields) { const name = 'dn_' + k; %>
+        <div class="<%= span %>">
+            <label for="<%= name %>" class="<%= small %>"><%= df[k] %> <span class="font-mono text-[11px] text-black/35"><%= k.toUpperCase() %></span></label>
+            <input id="<%= name %>" name="<%= name %>" value="<%= v(name) %>" class="<%= input %><%= k === 'c' ? ' uppercase' : '' %>" placeholder="<%= placeholder %>" aria-invalid="<%= !!errors[name] %>" spellcheck="false" <%= k === 'c' ? 'maxlength=2' : '' %> />
+            <% if (errors[name]) { %><p class="mt-1 text-xs text-red-600"><%= errors[name] %></p><% } %>
+        </div>
+        <% } %>
+    </div>
+    <% if (errors.dn) { %><p class="mt-1 text-xs text-red-600"><%= errors.dn %></p><% } else if (hint) { %><p class="mt-1 text-xs text-black/50"><%= hint %></p><% } %>
+</fieldset>

@@ -1,4 +1,4 @@
-<%# Right after issuing: the secrets (generated private key, bearer token) are shown here once and never again. %>
+<%# Right after issuing. A generated private key is shown here once and never again; a bearer token is also kept (encrypted) on the key's page. %>
 <% const a = t.portal.api_keys; %>
 <%- include('../partials/top', { page_title: a.issued.title }) %>
 <%
@@ -20,7 +20,8 @@
     <a href="<%= url(api_base + '/' + credential.id) %>" class="text-sm text-black/60 hover:text-black"><%= credential.name %></a>
 </div>
 
-<% if (token || private_key_pem) { %><p class="mt-4 max-w-3xl bg-yellow-100 px-4 py-3 text-sm text-black/80"><%= a.issued.once %></p><% } %>
+<% if (private_key_pem) { %><p class="mt-4 max-w-3xl bg-yellow-100 px-4 py-3 text-sm text-black/80"><%= a.issued.once %></p><% } %>
+<% if (token) { %><p class="mt-4 max-w-3xl bg-gray-100 px-4 py-3 text-sm text-black/70"><%= a.issued.once_token %></p><% } %>
 
 <section class="mt-4 max-w-3xl space-y-6 bg-white p-6 sm:p-8">
     <% for (const b of blocks) { %>

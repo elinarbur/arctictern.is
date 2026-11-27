@@ -67,7 +67,7 @@ const check_row = async (row: CredentialRow | null, now: Date): Promise<string |
     if (!row) return "unknown_credential";
     if (row.revoked_at) return "revoked";
     if (now < row.not_before || now > row.not_after) return "expired";
-    if (!(await get_authority(row.authority_id))) return "unknown_authority";
+    if (!(await get_authority(row.authority_id))?.certificate) return "unknown_authority";
     return null;
 };
 
@@ -119,7 +119,7 @@ const authenticate_mtls = async (der: Uint8Array, now: Date): Promise<AuthResult
     if (row!.kind !== "CLIENT_CERTIFICATE" || !row!.allow_mtls) return fail("mtls_not_allowed");
     // The row says it's ours; check the signature too, so a copied row can't stand in for a real issuance.
     const authority = await get_authority(row!.authority_id);
-    if (!(await issuedBy(new x509.X509Certificate(Buffer.from(der)), new x509.X509Certificate(authority!.certificate)))) return fail("not_issued_by_us");
+    if (!(await issuedBy(new x509.X509Certificate(Buffer.from(der)), new x509.X509Certificate(authority!.certificate!)))) return fail("not_issued_by_us");
     return { ok: true, principal: principal(row!, "mtls") };
 };
 
@@ -166,7 +166,7 @@ const authenticate_bearer = async (der: Uint8Array, now: Date): Promise<AuthResu
     if (parsed.unknownCritical.length) return fail("unknown_critical_extension");
     const authority = parsed.authorityKeyId ? await authority_by_key_id(parsed.authorityKeyId) : null;
     if (!authority) return fail("unknown_authority");
-    if (!(await verifyAttributeCertificate(der, new x509.X509Certificate(authority.certificate)))) return fail("bad_signature");
+    if (!(await verifyAttributeCertificate(der, new x509.X509Certificate(authority.certificate!)))) return fail("bad_signature");
     if (now < parsed.notBefore || now > parsed.notAfter) return fail("expired");
     if (!parsed.targets.includes(api_audience())) return fail("wrong_audience");
     const row = await find_credential({ fingerprint: sha256_hex(der) });
