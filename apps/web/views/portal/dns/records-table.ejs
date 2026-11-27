@@ -38,9 +38,14 @@
             </tr>
         </tbody>
 
-        <% let previous = null; for (const r of rows) { const first = r.name !== previous; previous = r.name; const locked = !!r.locked; %>
+        <% for (const r of rows) {
+            // Locked: in a zone, made from a default that isn't editable (no editor); on the environment page, that default
+            // itself (still editable there). Both are greyed out, with the reason on hover.
+            const locked = !!r.locked;
+            const greyed = locked || (kind === 'default' && r.editable === false);
+            const tip = locked ? d.locked_hint : greyed ? d.locked_default_hint : null; %>
         <tbody class="group/row" <%= locked ? '' : 'data-expandable' %>>
-            <tr class="<%= locked ? '' : 'cursor-pointer' %> align-top transition-colors duration-200 group-hover/row:bg-yellow-50 group-data-[open=true]/row:bg-yellow-50" <%= locked ? '' : 'data-expand-toggle' %><% if (locked) { %> title="<%= d.locked_hint %>"<% } %>>
+            <tr class="<%= locked ? '' : 'cursor-pointer' %> <%= greyed ? 'text-black/40' : '' %> align-top transition-colors duration-200 group-hover/row:bg-yellow-50 group-data-[open=true]/row:bg-yellow-50" <%= locked ? '' : 'data-expand-toggle' %><% if (tip) { %> title="<%= tip %>"<% } %>>
                 <td class="py-2.5 pl-4">
                     <% if (locked) { %>
                     <span class="grid size-7 place-items-center text-black/30"><%- lock %></span>
@@ -50,15 +55,14 @@
                 </td>
                 <td class="py-3 pr-3 font-mono text-[13px]">
                     <span class="inline-flex max-w-full items-center gap-1.5">
-                        <span class="break-all <%= first ? '' : 'text-black/30' %>"><%= r.address || r.name %></span>
+                        <span class="break-all"><%= r.address || r.name %></span>
                         <% if (r.vendor && r.type === 'PTR') { %><%- include('vendor', { v: r.vendor }) %><% } %>
                     </span>
                 </td>
                 <td class="px-3 py-3">
-                    <span class="inline-block bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-medium"><%= r.type %></span>
-                    <% if (kind === 'default' && r.editable === false) { %><span class="mt-1 block text-[11px] font-medium text-black/50"><%= d.locked %></span><% } %>
+                    <span class="inline-block bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-medium <%= greyed ? 'text-black/40' : '' %>"><%= r.type %></span>
                 </td>
-                <td class="hidden px-3 py-3 text-right font-mono text-[13px] md:table-cell <%= r.ttl === null ? 'text-black/30' : '' %>"><%= r.ttl === null ? (default_ttl ?? '–') : r.ttl %></td>
+                <td class="hidden px-3 py-3 text-right font-mono text-[13px] md:table-cell <%= r.ttl === null && !greyed ? 'text-black/30' : '' %>"><%= r.ttl === null ? (default_ttl ?? '–') : r.ttl %></td>
                 <td class="px-3 py-3">
                     <span class="inline-flex max-w-full items-center gap-1.5">
                         <span class="font-mono text-[13px] break-all"><%= r.data %></span>

@@ -225,6 +225,16 @@ model DnsEnvironment {
   config           Json     @default("{}")
   /// Record types that can't be used in this environment's zones (empty: all allowed).
   disallowed_types String[] @default([])
+  /// SOA defaults for the environment's zones (each zone can override any of them).
+  /// MNAME: the primary's name, absolute with the trailing dot.
+  primary_ns       String   @default("")
+  /// RNAME as an email address (hostmaster@arctictern.is).
+  contact          String   @default("")
+  default_ttl      Int      @default(3600)
+  refresh          Int      @default(14400)
+  retry            Int      @default(3600)
+  expire           Int      @default(1209600)
+  minimum          Int      @default(3600)
   created_at       DateTime @default(now())
   updated_at       DateTime @updatedAt
   updated_by       String?
@@ -235,7 +245,8 @@ model DnsEnvironment {
   @@map("dns_environments")
 }
 
-/// A DNS zone, e.g. arctictern.is or 1.20.10.in-addr.arpa. Its SOA record is built from these fields.
+/// A DNS zone, e.g. arctictern.is or 1.20.10.in-addr.arpa. Its SOA record is built from the environment's SOA
+/// settings, with any of them overridden here.
 model DnsZone {
   /// "zone_…" (new_id("dns_zone"), see src/ids.ts)
   id             String         @id
@@ -244,17 +255,14 @@ model DnsZone {
   /// Lower case, without the trailing dot. Unique within its environment.
   name           String
   description    String?
-  /// $TTL: records without their own TTL get this.
-  default_ttl    Int            @default(3600)
-  /// SOA MNAME: the primary's name, absolute with the trailing dot.
-  primary_ns     String
-  /// SOA RNAME as an email address (hostmaster@arctictern.is); written as hostmaster.arctictern.is. in the zone.
-  contact        String
-  refresh        Int            @default(14400)
-  retry          Int            @default(3600)
-  expire         Int            @default(1209600)
-  /// SOA MINIMUM: how long resolvers cache "no such name".
-  minimum        Int            @default(3600)
+  /// SOA settings: null means the environment's value (the usual case).
+  default_ttl    Int?
+  primary_ns     String?
+  contact        String?
+  refresh        Int?
+  retry          Int?
+  expire         Int?
+  minimum        Int?
   /// SOA serial, YYYYMMDDnn. Bumped on every change to the zone or its records.
   serial         Int
   created_at     DateTime       @default(now())

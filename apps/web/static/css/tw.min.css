@@ -1475,6 +1475,9 @@
   :is(:where(.group\/details):is([open], :popover-open, :open) .group-open\/details\:rotate-90) {
     rotate: 90deg;
   }
+  :is(:where(.group\/soa):is([open], :popover-open, :open) .group-open\/soa\:rotate-90) {
+    rotate: 90deg;
+  }
   :is(:where(.group\/timers):is([open], :popover-open, :open) .group-open\/timers\:rotate-90) {
     rotate: 90deg;
   }
@@ -1513,6 +1516,12 @@
     color: color-mix(in srgb, #000 30%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       color: color-mix(in oklab, var(--color-black) 30%, transparent);
+    }
+  }
+  .placeholder\:text-black\/35::placeholder {
+    color: color-mix(in srgb, #000 35%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      color: color-mix(in oklab, var(--color-black) 35%, transparent);
     }
   }
   .placeholder\:text-black\/40::placeholder {

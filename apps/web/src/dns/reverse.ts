@@ -1,4 +1,4 @@
-import { format_ip, parse_ip, type Ip } from "@/src/dcim/ip";
+import { format_ip, parse_cidr, parse_ip, type Ip } from "@/src/dcim/ip";
 
 /**
  * Reverse zones (in-addr.arpa / ip6.arpa): owner names are addresses written backwards, which is easy for IPv4
@@ -64,4 +64,23 @@ export const zone_network = (zone: string): string | null => {
     const hex = z.parts.join("").padEnd(32, "0");
     const ip = parse_ip(hex.match(/.{4}/g)!.join(":"));
     return ip ? `${format_ip(ip)}/${z.parts.length * 4}` : null;
+};
+
+/**
+ * The reverse zone for a network typed as a prefix: "10.20.1.0/24" -> "1.20.10.in-addr.arpa",
+ * "2001:db8:1000:20::/64" -> "0.2.0.0.0.0.0.1.8.b.d.0.1.0.0.2.ip6.arpa". Host bits are ignored.
+ * Reverse zones follow label boundaries, so IPv4 needs /8, /16 or /24 and IPv6 a multiple of 4:
+ * returns { error: "boundary" } otherwise, and null if the input isn't a prefix at all.
+ */
+export const cidr_to_reverse_zone = (input: string): { zone: string } | { error: "boundary" } | null => {
+    const c = parse_cidr(input);
+    if (!c) return null;
+    if (c.family === 4) {
+        if (c.length === 0 || c.length > 24 || c.length % 8) return { error: "boundary" };
+        const octets = Array.from({ length: c.length / 8 }, (_, i) => String(Number((c.network >> BigInt(8 * (3 - i))) & 0xffn)));
+        return { zone: `${octets.reverse().join(".")}.in-addr.arpa` };
+    }
+    if (c.length === 0 || c.length > 124 || c.length % 4) return { error: "boundary" };
+    const nibbles = c.network.toString(16).padStart(32, "0").slice(0, c.length / 4).split("");
+    return { zone: `${nibbles.reverse().join(".")}.ip6.arpa` };
 };

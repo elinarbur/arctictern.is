@@ -6,7 +6,6 @@
     const msg = (k, hint) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : (hint ? `<p class="mt-1 text-xs text-black/50">${hint}</p>` : "");
     const back = editing ? url(dns_base + '/svaedi/' + editing.id) : url(dns_base);
     const v = (k) => values[k] || '';
-    const timers_open = ['refresh', 'retry', 'expire', 'minimum'].some(k => errors[k]);
 %>
 <%- include('../partials/top', { page_title: title }) %>
 
@@ -36,42 +35,19 @@
             <label for="description" class="<%= label %>"><%= f.description %></label>
             <input id="description" name="description" value="<%= v('description') %>" class="<%= input %>" autocomplete="off" />
         </div>
-        <div class="grid gap-5 sm:grid-cols-[2fr_2fr_1fr] sm:gap-4">
-            <div>
-                <label for="primary_ns" class="<%= label %>"><%= f.primary_ns %></label>
-                <input id="primary_ns" name="primary_ns" value="<%= v('primary_ns').replace(/\.$/, '') %>" class="<%= mono %>" aria-invalid="<%= !!errors.primary_ns %>" autocomplete="off" spellcheck="false" />
-                <%- msg('primary_ns', d.hints.primary_ns) %>
-            </div>
-            <div>
-                <label for="contact" class="<%= label %>"><%= f.contact %></label>
-                <input id="contact" name="contact" type="email" value="<%= v('contact') %>" class="<%= input %>" aria-invalid="<%= !!errors.contact %>" autocomplete="off" />
-                <%- msg('contact', d.hints.contact) %>
-            </div>
-            <div>
-                <label for="default_ttl" class="<%= label %>"><%= f.default_ttl %></label>
-                <input id="default_ttl" name="default_ttl" value="<%= v('default_ttl') %>" class="<%= input %> tabular-nums" inputmode="numeric" aria-invalid="<%= !!errors.default_ttl %>" autocomplete="off" />
-                <%- msg('default_ttl') %>
-            </div>
-        </div>
         <% if (!editing) { %>
         <label class="flex items-start gap-3 text-sm">
             <input type="checkbox" name="with_defaults" value="1" class="mt-0.5 size-4 shrink-0 accent-black" <%= values.with_defaults ? 'checked' : '' %> />
             <span class="font-medium"><%= d.with_defaults %></span>
         </label>
         <% } %>
-        <details class="group/timers" <%= timers_open ? 'open' : '' %>>
+        <%# SOA: usually the environment's. Open (and filled in) only when this zone overrides something. %>
+        <details class="group/soa" <%= soa_open ? 'open' : '' %>>
             <summary class="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-black/60 hover:text-black [&::-webkit-details-marker]:hidden">
-                <%- include('../partials/icon', { name: 'chevron-right', cls: 'size-4 transition-transform duration-200 group-open/timers:rotate-90' }) %> <%= d.hints.timers %>
+                <%- include('../partials/icon', { name: 'chevron-right', cls: 'size-4 transition-transform duration-200 group-open/soa:rotate-90' }) %> <%= d.soa_override %>
             </summary>
-            <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <% for (const k of ['refresh', 'retry', 'expire', 'minimum']) { %>
-                <div>
-                    <label for="<%= k %>" class="<%= label %>"><%= f[k] %></label>
-                    <input id="<%= k %>" name="<%= k %>" value="<%= v(k) %>" class="<%= input %> tabular-nums" inputmode="numeric" aria-invalid="<%= !!errors[k] %>" autocomplete="off" />
-                    <%- msg(k) %>
-                </div>
-                <% } %>
-            </div>
+            <p class="mt-2 mb-4 text-xs text-black/50"><%= d.soa_override_hint %></p>
+            <%- include('soa-fields', { values, errors, inherited }) %>
         </details>
     </div>
     <div class="mt-8 flex items-center gap-4">

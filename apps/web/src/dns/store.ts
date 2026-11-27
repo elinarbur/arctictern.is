@@ -12,7 +12,22 @@ import { demo_mode } from "@/src/payments/store";
  * isn't editable keeps its copies locked and in step with it (e.g. the environment's NS records).
  */
 
-export type EnvironmentRecord = {
+/** SOA settings: the environment has them all; a zone can override any of them (null = the environment's). */
+export type Soa = {
+    /** MNAME, absolute with the trailing dot. */
+    primary_ns: string;
+    /** RNAME as an email address. */
+    contact: string;
+    default_ttl: number;
+    refresh: number;
+    retry: number;
+    expire: number;
+    minimum: number;
+};
+export const SOA_KEYS = ["primary_ns", "contact", "default_ttl", "refresh", "retry", "expire", "minimum"] as const;
+export type SoaOverrides = { [K in keyof Soa]: Soa[K] | null };
+
+export type EnvironmentRecord = Soa & {
     id: string;
     name: string;
     description: string | null;
@@ -24,27 +39,31 @@ export type EnvironmentRecord = {
     updated_by: string | null;
 };
 
-export type EnvironmentInput = Pick<EnvironmentRecord, "name" | "description" | "connector" | "disallowed_types">;
+export type EnvironmentInput = Soa & Pick<EnvironmentRecord, "name" | "description" | "connector" | "disallowed_types">;
 
-export type ZoneRecord = {
+export type ZoneRecord = SoaOverrides & {
     id: string;
     environment_id: string;
     name: string;
     description: string | null;
-    default_ttl: number;
-    primary_ns: string;
-    contact: string;
-    refresh: number;
-    retry: number;
-    expire: number;
-    minimum: number;
     serial: number;
     created_at: Date;
     updated_at: Date;
     updated_by: string | null;
 };
 
-export type ZoneInput = Pick<ZoneRecord, "environment_id" | "name" | "description" | "default_ttl" | "primary_ns" | "contact" | "refresh" | "retry" | "expire" | "minimum">;
+export type ZoneInput = SoaOverrides & Pick<ZoneRecord, "environment_id" | "name" | "description">;
+
+/** The SOA a zone actually has: its own overrides, the environment's values for the rest. */
+export const effective_soa = (zone: SoaOverrides, env: Soa) => {
+    const soa = { ...env } as Soa;
+    const inherited = new Set<keyof Soa>();
+    for (const k of SOA_KEYS) {
+        if (zone[k] === null) inherited.add(k);
+        else (soa as Record<string, unknown>)[k] = zone[k];
+    }
+    return { soa, inherited };
+};
 
 /** The parts of a record that describe it (shared by zone records and environment defaults). */
 export type RecordInput = { name: string; type: string; ttl: number | null; data: string; fields: Record<string, string>; comment: string | null; metadata: string | null };
@@ -95,6 +114,13 @@ const demo = (() => {
             connector: "knot",
             config: {},
             disallowed_types: ["SPF", "KEY", "NID", "L32", "L64", "LP"],
+            primary_ns: "hidden-primary.arctictern.is.",
+            contact: "hostmaster@arctictern.is",
+            default_ttl: 3600,
+            refresh: 14400,
+            retry: 3600,
+            expire: 1209600,
+            minimum: 3600,
             created_at: now,
             updated_at: now,
             updated_by: null,
@@ -112,13 +138,13 @@ const demo = (() => {
             environment_id: primary.id,
             name,
             description,
-            default_ttl: 3600,
-            primary_ns: "hidden-primary.arctictern.is.",
-            contact: "hostmaster@arctictern.is",
-            refresh: 14400,
-            retry: 3600,
-            expire: 1209600,
-            minimum: 3600,
+            default_ttl: null,
+            primary_ns: null,
+            contact: null,
+            refresh: null,
+            retry: null,
+            expire: null,
+            minimum: null,
             serial: next_serial(0, now),
             created_at: now,
             updated_at: now,
@@ -216,6 +242,20 @@ export const create_environment = async (input: EnvironmentInput, by: string | n
 };
 
 export const update_environment = async (id: string, input: EnvironmentInput, by: string | null) => {
+    // A copy: in demo mode the stored object itself is updated by the save.
+    const found = await get_environment(id);
+    const before = found ? { ...found } : null;
+    await save_environment(id, input, by);
+    // Zones that inherit a changed SOA value get a different zone file, so their serials go up.
+    const changed = before ? SOA_KEYS.filter((k) => before[k] !== input[k]) : [];
+    if (changed.length) {
+        for (const z of await list_zones()) {
+            if (z.environment_id === id && changed.some((k) => z[k] === null)) await touch(z.id, by);
+        }
+    }
+};
+
+const save_environment = async (id: string, input: EnvironmentInput, by: string | null) => {
     if (demo_mode()) {
         const d = demo.get();
         if (d.environments.some((e) => e.name === input.name && e.id !== id)) throw new DuplicateEnvironmentError();

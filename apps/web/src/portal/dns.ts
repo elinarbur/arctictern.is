@@ -1,7 +1,7 @@
 import { eui64_vendor } from "@/src/dcim/oui";
 import { DNS_CONNECTORS, is_connector } from "@/src/dns/connectors";
 import { fqdn, parse_fqdn, parse_owner, parse_zone_name } from "@/src/dns/names";
-import { ip_to_owner, is_reverse_zone, owner_to_ip, zone_network } from "@/src/dns/reverse";
+import { cidr_to_reverse_zone, ip_to_owner, is_reverse_zone, owner_to_ip, zone_network } from "@/src/dns/reverse";
 import {
     apply_defaults,
     create_default_record,
@@ -29,8 +29,12 @@ import {
     update_record,
     update_zone,
     type DefaultRecordRow,
+    effective_soa,
+    SOA_KEYS,
     type DnsRecordRow,
     type EnvironmentRecord,
+    type Soa,
+    type SoaOverrides,
     type RecordInput,
     type ZoneInput,
     type ZoneRecord,
@@ -217,6 +221,7 @@ const render_editor = (req: Request, res: Response, target: EditorTarget, values
                 ? res.locals.url(`${res.locals.dns_base}/svaedi/${target.zone.id}`) + (values.as_address ? "?vistfong=1" : "")
                 : res.locals.url(`${res.locals.dns_base}/umhverfi/${target.env.id}`),
         uid: target.record?.id ?? "new",
+        default_ttl: target.kind === "zone" ? effective_soa(target.zone, target.env ?? SOA_DEFAULTS).soa.default_ttl : null,
         values,
         errors,
         type_options: type_options(res, target.env?.disallowed_types ?? [], target.record?.type ?? null),
@@ -227,6 +232,51 @@ const render_editor = (req: Request, res: Response, target: EditorTarget, values
     const status = Object.keys(errors).length ? 400 : 200;
     if (is_fragment(req)) return res.status(status).render("portal/dns/record-editor", locals);
     res.status(status).render("portal/dns/record-form", locals);
+};
+
+// ---- SOA settings (environments have them all; zones override some) -----------------------------------------
+
+const SOA_NUMBERS = ["default_ttl", "refresh", "retry", "expire", "minimum"] as const;
+const SOA_DEFAULTS: Soa = {
+    primary_ns: "hidden-primary.arctictern.is.",
+    contact: "hostmaster@arctictern.is",
+    default_ttl: 3600,
+    refresh: 14400,
+    retry: 3600,
+    expire: 1209600,
+    minimum: 3600,
+};
+
+/** SOA values as form strings ("" for null, MNAME without its trailing dot). */
+const soa_form_values = (soa: SoaOverrides) =>
+    Object.fromEntries(SOA_KEYS.map((k) => [k, soa[k] === null ? "" : k === "primary_ns" ? String(soa[k]).replace(/\.$/, "") : String(soa[k])]));
+
+/** Reads the SOA fields. For an environment every one is needed; for a zone an empty field means "the environment's". */
+const read_soa = (req: Request, res: Response, required: boolean) => {
+    const e = res.locals.t.portal.dns.errors;
+    const values: Record<string, string> = Object.fromEntries(SOA_KEYS.map((k) => [k, text(req, k, 255)]));
+    const errors: Record<string, string> = {};
+    const soa = {} as Record<string, string | number | null>;
+
+    if (!values.primary_ns) {
+        if (required) errors.primary_ns = e.required;
+        soa.primary_ns = null;
+    } else {
+        soa.primary_ns = parse_fqdn(values.primary_ns);
+        if (!soa.primary_ns) errors.primary_ns = e.fqdn;
+    }
+    if (!values.contact) {
+        if (required) errors.contact = e.required;
+        soa.contact = null;
+    } else if (!EMAIL.test(values.contact)) errors.contact = e.email;
+    else soa.contact = values.contact.toLowerCase();
+    for (const k of SOA_NUMBERS) {
+        const n = parse_ttl(values[k]);
+        if (n === undefined) errors[k] = e.ttl;
+        else if (n === null && required) errors[k] = e.required;
+        else soa[k] = n;
+    }
+    return { values, errors, soa: soa as SoaOverrides };
 };
 
 // ---- Overview ---------------------------------------------------------------------------------------------
@@ -246,7 +296,7 @@ router.get(
 
 // ---- Environments -------------------------------------------------------------------------------------------
 
-type EnvValues = { name: string; description: string; connector: string; disallowed: string[] };
+type EnvValues = { disallowed: string[]; [field: string]: string | string[] };
 
 const render_environment = async (res: Response, editing: EnvironmentRecord | null, values: EnvValues, errors: Record<string, string> = {}) => {
     const defaults = editing ? sort_records(await list_default_records(editing.id)) : [];
@@ -260,27 +310,37 @@ const render_environment = async (res: Response, editing: EnvironmentRecord | nu
     });
 };
 
-const env_values = (e: EnvironmentRecord): EnvValues => ({ name: e.name, description: e.description ?? "", connector: e.connector, disallowed: e.disallowed_types });
+const env_values = (e: EnvironmentRecord): EnvValues => ({
+    name: e.name,
+    description: e.description ?? "",
+    connector: e.connector,
+    disallowed: e.disallowed_types,
+    ...soa_form_values(e),
+});
 
 const read_environment = (req: Request, res: Response) => {
     const e = res.locals.t.portal.dns.errors;
-    const values: EnvValues = {
-        name: text(req, "name", 100),
-        description: text(req, "description", 500),
-        connector: text(req, "connector", 40),
-        disallowed: CHOOSABLE.filter((t) => list(req, "disallowed", 20).includes(t)),
-    };
-    const errors: Record<string, string> = {};
-    if (!values.name) errors.name = e.required;
-    if (!is_connector(values.connector)) errors.connector = e.connector;
+    const soa = read_soa(req, res, true);
+    const name = text(req, "name", 100);
+    const description = text(req, "description", 500);
+    const connector = text(req, "connector", 40);
+    const disallowed = CHOOSABLE.filter((t) => list(req, "disallowed", 20).includes(t));
+    const values: EnvValues = { name, description, connector, disallowed, ...soa.values };
+    const errors: Record<string, string> = { ...soa.errors };
+    if (!name) errors.name = e.required;
+    if (!is_connector(connector)) errors.connector = e.connector;
     return {
         values,
         errors,
-        input: { name: values.name, description: optional(values.description), connector: values.connector, disallowed_types: values.disallowed },
+        input: { name, description: optional(description), connector, disallowed_types: disallowed, ...(soa.soa as Soa) },
     };
 };
 
-router.get("/umhverfi/nytt", page, h(async (req, res) => render_environment(res, null, { name: "", description: "", connector: "knot", disallowed: [] })));
+router.get(
+    "/umhverfi/nytt",
+    page,
+    h(async (req, res) => render_environment(res, null, { name: "", description: "", connector: "knot", disallowed: [], ...soa_form_values(SOA_DEFAULTS) })),
+);
 
 router.post(
     "/umhverfi",
@@ -415,54 +475,50 @@ router.post(
 
 // ---- Zones --------------------------------------------------------------------------------------------------
 
-const ZONE_DEFAULTS = { default_ttl: "3600", refresh: "14400", retry: "3600", expire: "1209600", minimum: "3600" };
-
 const zone_values = (z: ZoneRecord) => ({
     environment_id: z.environment_id,
     name: z.name,
     description: z.description ?? "",
-    primary_ns: z.primary_ns,
-    contact: z.contact,
-    default_ttl: String(z.default_ttl),
-    refresh: String(z.refresh),
-    retry: String(z.retry),
-    expire: String(z.expire),
-    minimum: String(z.minimum),
     with_defaults: "1",
+    ...soa_form_values(z),
 });
 
-const render_zone_form = async (res: Response, editing: ZoneRecord | null, values: Record<string, string>, errors: Record<string, string> = {}) =>
-    res.status(Object.keys(errors).length ? 400 : 200).render("portal/dns/zone-form", { editing, values, errors, environments: await list_environments() });
+const render_zone_form = async (res: Response, editing: ZoneRecord | null, values: Record<string, string>, errors: Record<string, string> = {}) => {
+    const environments = await list_environments();
+    // Placeholders show what an empty SOA field means: the chosen environment's value.
+    const env = environments.find((e) => e.id === values.environment_id) ?? environments[0] ?? null;
+    res.status(Object.keys(errors).length ? 400 : 200).render("portal/dns/zone-form", {
+        editing,
+        values,
+        errors,
+        environments,
+        inherited: env ? soa_form_values(env) : {},
+        soa_open: SOA_KEYS.some((k) => values[k] || errors[k]),
+    });
+};
 
 const read_zone = async (req: Request, res: Response) => {
     const e = res.locals.t.portal.dns.errors;
-    const keys = ["environment_id", "name", "description", "primary_ns", "contact", "default_ttl", "refresh", "retry", "expire", "minimum"] as const;
-    const values: Record<string, string> = Object.fromEntries(keys.map((k) => [k, text(req, k, k === "description" ? 500 : 255)]));
-    values.with_defaults = checked(req, "with_defaults") ? "1" : "";
-    const errors: Record<string, string> = {};
+    const soa = read_soa(req, res, false);
+    const values: Record<string, string> = {
+        environment_id: text(req, "environment_id", 40),
+        name: text(req, "name", 255),
+        description: text(req, "description", 500),
+        with_defaults: checked(req, "with_defaults") ? "1" : "",
+        ...soa.values,
+    };
+    const errors: Record<string, string> = { ...soa.errors };
 
     const env = await get_environment(values.environment_id);
     if (!env) errors.environment_id = e.environment_required;
-    const name = parse_zone_name(values.name);
-    if (!name) errors.name = values.name ? e.zone_name : e.required;
-    const primary_ns = parse_fqdn(values.primary_ns);
-    if (!primary_ns) errors.primary_ns = values.primary_ns ? e.fqdn : e.required;
-    if (!EMAIL.test(values.contact)) errors.contact = values.contact ? e.email : e.required;
-    const nums: Record<string, number> = {};
-    for (const k of ["default_ttl", "refresh", "retry", "expire", "minimum"] as const) {
-        const n = parse_ttl(values[k]);
-        if (n === undefined || n === null) errors[k] = n === null ? e.required : e.ttl;
-        else nums[k] = n;
-    }
+    // A network prefix ("10.20.1.0/24", "2001:db8::/48") means its reverse zone.
+    const reverse = cidr_to_reverse_zone(values.name);
+    const name = reverse && "zone" in reverse ? reverse.zone : parse_zone_name(values.name);
+    if (reverse && "error" in reverse) errors.name = e.prefix_boundary;
+    else if (!name) errors.name = values.name ? e.zone_name : e.required;
+    else if (reverse) values.name = name;
 
-    const input = {
-        environment_id: env?.id ?? "",
-        name: name ?? "",
-        description: optional(values.description),
-        primary_ns: primary_ns ?? "",
-        contact: values.contact.toLowerCase(),
-        ...nums,
-    } as ZoneInput;
+    const input: ZoneInput = { environment_id: env?.id ?? "", name: name ?? "", description: optional(values.description), ...soa.soa };
     return { values, errors, input, with_defaults: !!values.with_defaults };
 };
 
@@ -472,13 +528,7 @@ router.get(
     h(async (req, res) => {
         const envs = await list_environments();
         const env = envs.find((e) => e.id === query(req, "umhverfi")) ?? envs[0];
-        await render_zone_form(res, null, {
-            ...ZONE_DEFAULTS,
-            environment_id: env?.id ?? "",
-            primary_ns: "hidden-primary.arctictern.is",
-            contact: "hostmaster@arctictern.is",
-            with_defaults: "1",
-        });
+        await render_zone_form(res, null, { environment_id: env?.id ?? "", with_defaults: "1" });
     }),
 );
 
@@ -516,6 +566,7 @@ router.get(
         const zone = await get_zone(req.params.id as string);
         if (!zone) return next();
         const [records, env, defaults] = await Promise.all([list_records(zone.id), get_environment(zone.environment_id), list_default_records(zone.environment_id)]);
+        const { soa, inherited } = effective_soa(zone, env ?? SOA_DEFAULTS);
         const locked = await locked_record_ids(zone.environment_id, records);
         const reverse = is_reverse_zone(zone.name);
         const as_addresses = reverse && query(req, "vistfong") === "1";
@@ -534,7 +585,9 @@ router.get(
             })),
             missing_defaults: defaults.filter((d) => !records.some((r) => r.default_record_id === d.id)).length,
             has_apex_ns: records.some((r) => r.name === "@" && r.type === "NS"),
-            zonefile: render_zonefile(zone, records),
+            soa,
+            inherited,
+            zonefile: render_zonefile(zone, soa, records),
         });
     }),
 );
@@ -546,7 +599,8 @@ router.get(
         if (!zone) return next();
         res.setHeader("Content-Type", "text/plain; charset=utf-8");
         res.setHeader("Content-Disposition", `attachment; filename="${zone.name}.zone"`);
-        res.send(render_zonefile(zone, await list_records(zone.id)));
+        const env = await get_environment(zone.environment_id);
+        res.send(render_zonefile(zone, effective_soa(zone, env ?? SOA_DEFAULTS).soa, await list_records(zone.id)));
     }),
 );
 

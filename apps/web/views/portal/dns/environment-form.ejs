@@ -47,6 +47,12 @@
         <p class="bg-gray-50 px-4 py-3 text-sm text-black/70" data-show-if="connector=<%= c.key %>"><%= d.connectors[c.key] %></p>
         <% } %>
 
+        <div>
+            <h2 class="text-sm font-semibold"><%= d.soa_defaults %></h2>
+            <p class="mt-0.5 mb-4 text-xs text-black/50"><%= d.soa_defaults_hint %></p>
+            <%- include('soa-fields', { values, errors, inherited: null }) %>
+        </div>
+
         <%# Allowed record types: two list boxes; whatever is in the right one is submitted as "disallowed". %>
         <fieldset data-dual-list>
             <legend class="text-sm font-semibold"><%= d.allowed_types %></legend>

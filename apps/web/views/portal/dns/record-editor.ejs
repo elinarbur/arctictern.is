@@ -44,7 +44,7 @@
         </div>
         <div>
             <label for="<%= id('ttl') %>" class="<%= label %>"><%= f.ttl %></label>
-            <input id="<%= id('ttl') %>" name="ttl" value="<%= values.ttl %>" class="<%= input %> tabular-nums" inputmode="numeric" placeholder="<%= zone ? zone.default_ttl : '' %>" aria-invalid="<%= !!errors.ttl %>" />
+            <input id="<%= id('ttl') %>" name="ttl" value="<%= values.ttl %>" class="<%= input %> tabular-nums" inputmode="numeric" placeholder="<%= default_ttl ?? '' %>" aria-invalid="<%= !!errors.ttl %>" />
             <%- msg('ttl', d.hints.ttl) %>
         </div>
     </div>

@@ -23,9 +23,14 @@
     </div>
     <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-4">
         <div><dt class="text-xs text-black/50"><%= f.serial %></dt><dd class="mt-0.5 font-mono text-[13px]"><%= zone.serial %></dd></div>
-        <div class="min-w-0"><dt class="text-xs text-black/50"><%= f.primary_ns %></dt><dd class="mt-0.5 truncate font-mono text-[13px]"><%= zone.primary_ns %></dd></div>
-        <div class="min-w-0"><dt class="text-xs text-black/50"><%= f.contact %></dt><dd class="mt-0.5 truncate"><%= zone.contact %></dd></div>
-        <div><dt class="text-xs text-black/50"><%= f.default_ttl %></dt><dd class="mt-0.5 tabular-nums"><%= zone.default_ttl %></dd></div>
+        <% for (const k of ['primary_ns', 'contact', 'default_ttl', 'refresh', 'retry', 'expire', 'minimum']) { const from_env = inherited.has(k); %>
+        <div class="min-w-0">
+            <dt class="text-xs text-black/50"><%= f[k] %></dt>
+            <dd class="mt-0.5 truncate <%= k === 'primary_ns' ? 'font-mono text-[13px]' : k === 'contact' ? '' : 'tabular-nums' %>" title="<%= from_env ? d.from_environment : '' %>">
+                <%= soa[k] %><% if (!from_env) { %> <span class="ml-1 bg-yellow-300 px-1 text-[10px] font-medium align-middle" title="<%= d.soa_overridden %>">≠</span><% } %>
+            </dd>
+        </div>
+        <% } %>
     </dl>
 </section>
 
@@ -47,7 +52,7 @@
         </a>
         <% } %>
     </div>
-    <%- include('records-table', { rows: records, editor_base: here + '/faersla', query: as_addresses ? '&vistfong=1' : '', default_ttl: zone.default_ttl, kind: 'zone' }) %>
+    <%- include('records-table', { rows: records, editor_base: here + '/faersla', query: as_addresses ? '&vistfong=1' : '', default_ttl: soa.default_ttl, kind: 'zone' }) %>
 </section>
 
 <details class="group/zf mt-4 bg-white">
