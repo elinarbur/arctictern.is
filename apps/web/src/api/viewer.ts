@@ -10,13 +10,26 @@ import { createHash, X509Certificate } from "crypto";
 
 export type ViewerStatus = "ok" | "expired" | "not_yet_valid" | "bad_signature" | "unknown_issuer" | "revoked";
 
-type Common = { key: string; title: string; status: ViewerStatus; download: string | null };
+/** "This is one of ours": shown in the path and above the details (Verkfærakassi → Skilríki). */
+export type ViewerNote = { label: string; name: string; href: string | null; status: string | null; warn: boolean };
+
+type Common = { key: string; title: string; status: ViewerStatus; download: string | null; note?: ViewerNote };
 export type ViewerX509 = Common & { kind: "x509"; cert: DecodedCertificate };
 export type ViewerAc = Common & {
     kind: "ac";
     ac: ParsedAttributeCertificate & { signature_name: string; thumbprint_sha1: string; thumbprint_sha256: string; issuer_cn: string };
 };
-export type ViewerItem = ViewerX509 | ViewerAc;
+type Row = [string, string, boolean?];
+/** Anything else, as prepared rows (CSRs, CMS messages). */
+export type ViewerRows = Common & {
+    kind: "rows";
+    type_label: string;
+    rows: Row[];
+    extensions: { oid: string; name: string; critical: boolean; lines: string[] }[];
+    tail: Row[];
+    summary: { issued_to: string; issued_by: string; valid: [Date, Date] | null; purposes: string[] };
+};
+export type ViewerItem = ViewerX509 | ViewerAc | ViewerRows;
 
 const cn_of = (dn: string) => /(?:^|,\s*)CN=((?:\\.|[^,])+)/.exec(dn)?.[1]?.replace(/\\(.)/g, "$1") ?? dn;
 const dates_status = (from: Date, to: Date, now: number): ViewerStatus | null =>

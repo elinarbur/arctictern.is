@@ -9,6 +9,7 @@ const api_is = {
     viewer: {
         statuses: { revoked: "Afturkallað" } as Record<string, string>,
         attribute_certificate: "Eigindaskilríki",
+        signed_at: "Undirritað",
         holder: "Handhafi",
         holder_cert: "Handhafi (skilríki)",
         roles: "Hlutverk (role)",
@@ -180,6 +181,7 @@ const api_en: typeof api_is = {
     viewer: {
         statuses: { revoked: "Revoked" },
         attribute_certificate: "Attribute certificate",
+        signed_at: "Signed",
         holder: "Holder",
         holder_cert: "Holder (certificate)",
         roles: "Roles (role)",

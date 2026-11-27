@@ -2,6 +2,7 @@ import type { Dictionary } from "./is";
 import { billing_text } from "./portal-billing";
 import { api_text } from "./portal-api";
 import { status_text } from "./portal-status";
+import { certs_text } from "./portal-certs";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
 
@@ -670,8 +671,9 @@ export const en: Dictionary = {
         dns: dns_text.en,
         api_keys: api_text.en,
         status: status_text.en,
+        cert_tool: certs_text.en,
         tools: {
-            nav: { webhooks: "Webhooks" },
+            nav: { webhooks: "Webhooks", certs: "Certificates" },
         },
         webhooks: {
             title: "Webhooks",

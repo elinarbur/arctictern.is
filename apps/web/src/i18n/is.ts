@@ -1,6 +1,7 @@
 import { billing_text } from "./portal-billing";
 import { api_text } from "./portal-api";
 import { status_text } from "./portal-status";
+import { certs_text } from "./portal-certs";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
 
@@ -670,8 +671,9 @@ export const is = {
         dns: dns_text.is,
         api_keys: api_text.is,
         status: status_text.is,
+        cert_tool: certs_text.is,
         tools: {
-            nav: { webhooks: "Vefkrókar" },
+            nav: { webhooks: "Vefkrókar", certs: "Skilríki" },
         },
         webhooks: {
             title: "Vefkrókar",

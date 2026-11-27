@@ -28,6 +28,10 @@
         ];
         extensions = c.extensions;
         tail = [[f.thumbprint_sha1, c.thumbprint_sha1], [f.thumbprint_sha256, c.thumbprint_sha256], [f.signature_value, c.signature_value]];
+    } else if (x.kind === 'rows') {
+        rows = x.rows;
+        extensions = x.extensions;
+        tail = x.tail;
     } else {
         const c = x.ac;
         rows = [
@@ -48,9 +52,11 @@
         ];
         tail = [[f.thumbprint_sha1, c.thumbprint_sha1], [f.thumbprint_sha256, c.thumbprint_sha256], [f.signature_value, c.signatureValue]];
     }
-    const issued_by = x.kind === 'x509' ? (x.cert.issuer.find((a) => a.short === 'CN')?.value || x.cert.issuer_dn) : x.ac.issuer_cn;
-    const valid = x.kind === 'x509' ? [x.cert.not_before, x.cert.not_after] : [x.ac.notBefore, x.ac.notAfter];
-    const purposes = x.kind === 'x509' ? x.cert.purposes : [av.purposes.bearer];
+    const issued_by = x.kind === 'x509' ? (x.cert.issuer.find((a) => a.short === 'CN')?.value || x.cert.issuer_dn) : x.kind === 'rows' ? x.summary.issued_by : x.ac.issuer_cn;
+    const valid = x.kind === 'x509' ? [x.cert.not_before, x.cert.not_after] : x.kind === 'rows' ? x.summary.valid : [x.ac.notBefore, x.ac.notAfter];
+    const purposes = x.kind === 'x509' ? x.cert.purposes : x.kind === 'rows' ? x.summary.purposes : [av.purposes.bearer];
+    // `here` may already have a query (the certificate tool keeps its input there).
+    const pick_href = (key, first) => first ? here : here + (here.includes('?') ? '&' : '?') + 'skilriki=' + key;
 %>
 <div class="space-y-4">
     <section class="bg-white p-6">
@@ -66,7 +72,7 @@
             <% for (let i = items.length - 1; i >= 0; i--) { const item = items[i]; const depth = items.length - 1 - i; %>
             <li>
                 <a
-                    href="<%= url(here + (i ? '?skilriki=' + item.key : '')) %>"
+                    href="<%= url(pick_href(item.key, !i)) %>"
                     class="flex items-start gap-3 py-2.5 pr-3 transition-colors duration-200 <%= i === selected ? 'bg-yellow-50' : 'hover:bg-yellow-50' %>"
                     style="padding-left: <%= 0.75 + depth * 1.25 %>rem"
                     <%= i === selected ? 'aria-current=true' : '' %>
@@ -77,6 +83,8 @@
                         <span class="mt-1 flex flex-wrap gap-1.5">
                             <span class="px-1.5 py-0.5 text-[11px] font-medium <%= status_style(item.status) %>"><%= statuses[item.status] %></span>
                             <% if (item.kind === 'ac') { %><span class="bg-yellow-100 px-1.5 py-0.5 text-[11px] font-medium text-black/70"><%= av.attribute_certificate %></span><% } %>
+                            <% if (item.kind === 'rows') { %><span class="bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-black/60"><%= item.type_label %></span><% } %>
+                            <% if (item.note) { %><span class="<%= item.note.warn ? 'bg-red-50 text-red-800' : 'bg-black text-gray-100' %> px-1.5 py-0.5 text-[11px] font-medium"><%= item.note.label %></span><% } %>
                         </span>
                     </span>
                 </a>
@@ -87,10 +95,21 @@
         <p class="mt-3 text-xs leading-5 text-black/50"><%= av.chain_end %></p>
         <% } %>
 
+        <% if (x.note) { %>
+        <p class="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 text-sm <%= x.note.warn ? 'bg-red-50 text-red-900' : 'bg-yellow-50' %>">
+            <span class="font-medium"><%= x.note.label %>:</span>
+            <% if (x.note.href) { %><a href="<%= url(x.note.href) %>" class="underline decoration-black/20 underline-offset-2 hover:decoration-black"><%= x.note.name %></a><% } else { %><span><%= x.note.name %></span><% } %>
+            <% if (x.note.status) { %><span class="text-black/60">· <%= x.note.status %></span><% } %>
+        </p>
+        <% } %>
         <dl class="mt-5 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
             <div class="min-w-0"><dt class="text-xs text-black/50"><%= tc.issued_to %></dt><dd class="mt-0.5 font-medium break-words"><%= x.title %></dd></div>
             <div class="min-w-0"><dt class="text-xs text-black/50"><%= tc.issued_by %></dt><dd class="mt-0.5 break-words"><%= issued_by %></dd></div>
+            <% if (valid && +valid[0] === +valid[1]) { %>
+            <div><dt class="text-xs text-black/50"><%= av.signed_at %></dt><dd class="mt-0.5"><%= datetime(valid[0]) %></dd></div>
+            <% } else if (valid) { %>
             <div><dt class="text-xs text-black/50"><%= tc.valid %></dt><dd class="mt-0.5"><%= date(valid[0]) %> – <%= date(valid[1]) %></dd></div>
+            <% } %>
             <% if (purposes.length) { %>
             <div><dt class="text-xs text-black/50"><%= tc.purposes %></dt><dd class="mt-0.5"><ul><% for (const p of purposes) { %><li><%= p %></li><% } %></ul></dd></div>
             <% } %>

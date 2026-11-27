@@ -1,0 +1,93 @@
+<% const ct = t.portal.cert_tool; %>
+<%- include('../partials/top', { page_title: ct.title }) %>
+<%
+    const area = "block w-full bg-gray-50 p-3 font-mono text-xs leading-5 break-all focus:outline-none";
+    const btn = "flex h-9 items-center gap-1.5 bg-gray-100 px-3 text-xs font-medium transition-colors duration-200 hover:bg-gray-200";
+    const copy = (value, label = t.portal.api_keys.actions.copy) => `<button type="button" class="${btn}" data-copy="${value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" data-copied="${t.portal.api_keys.actions.copied}">${include('../partials/icon', { name: 'copy', cls: 'size-3.5' })} <span data-copy-label>${label}</span></button>`;
+%>
+
+<div class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 <%= view ? 'xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]' : '' %>">
+    <div class="min-w-0 space-y-4 <%= view ? '' : 'max-w-3xl' %>">
+        <section class="bg-white p-6">
+            <h1 class="text-2xl font-semibold"><%= ct.title %></h1>
+            <p class="mt-1 text-sm text-black/60"><%= ct.intro %></p>
+            <form method="post" action="<%= url(tool_base) %>" class="mt-5" novalidate>
+                <label for="input" class="sr-only"><%= ct.input %></label>
+                <textarea id="input" name="input" rows="<%= view ? 5 : 12 %>" spellcheck="false" placeholder="<%= ct.placeholder %>" class="block w-full bg-gray-100 p-3 font-mono text-xs leading-5 break-all transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50" aria-invalid="<%= !!error %>" <%= view ? '' : 'autofocus' %>><%= input %></textarea>
+                <% if (error) { %><p class="mt-1 text-xs text-red-600" role="alert"><%= error %></p><% } %>
+                <div class="mt-4 flex flex-wrap items-center gap-4">
+                    <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= ct.show %></button>
+                    <% if (view || input) { %><a href="<%= url(tool_base) %>" class="text-sm text-black/60 hover:text-black"><%= ct.clear %></a><% } %>
+                </div>
+            </form>
+        </section>
+
+        <% if (view) { %>
+        <% if (view.groups.length > 1) { %>
+        <section class="bg-white py-4">
+            <h2 class="px-6 text-sm font-semibold"><%= ct.objects %></h2>
+            <ol class="mt-2">
+                <% view.groups.forEach((g, i) => { const note = g.items[0].note; %>
+                <li>
+                    <a href="<%= url(tool_base + '?' + view.query + (i ? '&hlutur=' + i : '')) %>" class="flex items-center justify-between gap-3 px-6 py-2.5 text-sm transition-colors duration-200 <%= i === view.group ? 'bg-yellow-50' : 'hover:bg-yellow-50' %>" <%= i === view.group ? 'aria-current=true' : '' %>>
+                        <span class="min-w-0">
+                            <span class="block truncate <%= i === view.group ? 'font-semibold' : 'font-medium' %>"><%= g.title %></span>
+                            <span class="block text-xs text-black/50"><%= g.type_label %></span>
+                        </span>
+                        <% if (note) { %><span class="shrink-0 px-1.5 py-0.5 text-[11px] font-medium <%= note.warn ? 'bg-red-50 text-red-800' : 'bg-black text-gray-100' %>"><%= note.label %></span><% } %>
+                    </a>
+                </li>
+                <% }) %>
+            </ol>
+        </section>
+        <% } %>
+
+        <section class="bg-white p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold"><%= ct.encoding %></h2>
+                <%- copy(view.share, ct.share) %>
+            </div>
+            <div class="mt-4 space-y-6">
+                <% view.encoded.forEach((e, i) => { const r = e.result; const saved = Math.round((1 - r.encoded.length / r.plainBase64Chars) * 100); %>
+                <div>
+                    <p class="text-sm font-medium"><%= e.title %></p>
+                    <p class="text-xs text-black/50"><%= ct.kinds[e.kind] %></p>
+
+                    <div class="mt-3 mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-xs font-medium text-black/60"><%= ct.encoded %></h3>
+                        <%- copy(r.encoded) %>
+                    </div>
+                    <textarea id="enc-<%= i %>" readonly rows="3" class="<%= area %>" spellcheck="false"><%= r.encoded %></textarea>
+                    <p class="mt-1 text-xs text-black/50">
+                        <%= ct.method %> <span class="font-mono"><%= r.method %></span> (<%= ct.methods[r.method] %>) · <%= r.encoded.length %> <%= ct.chars %> · <%= ct.pem_body %> <%= r.plainBase64Chars %><% if (saved > 0) { %> · <%= saved %>% <%= ct.shorter %><% } %>
+                    </p>
+
+                    <% if (e.header) { %>
+                    <div class="mt-3 mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-xs font-medium text-black/60"><%= ct.header %></h3>
+                        <%- copy('Authorization: x509 ' + r.encoded) %>
+                    </div>
+                    <pre class="overflow-x-auto bg-gray-50 px-3 py-2 font-mono text-xs leading-5 whitespace-pre">Authorization: x509 <%= r.encoded.slice(0, 40) %>…</pre>
+                    <% } %>
+
+                    <details class="mt-3">
+                        <summary class="cursor-pointer text-xs font-medium text-black/60 hover:text-black"><%= ct.pem %></summary>
+                        <div class="mt-2 mb-1.5 flex flex-wrap justify-end gap-2">
+                            <%- copy(e.pem) %>
+                            <button type="button" class="<%= btn %>" data-download="<%= e.kind.replace('_', '-') %>.pem" data-download-from="#pem-<%= i %>"><%- include('../partials/icon', { name: 'download', cls: 'size-3.5' }) %> .pem</button>
+                        </div>
+                        <textarea id="pem-<%= i %>" readonly rows="8" class="<%= area %>" spellcheck="false"><%= e.pem %></textarea>
+                    </details>
+                </div>
+                <% }) %>
+            </div>
+        </section>
+        <% } %>
+    </div>
+
+    <% if (view) { %>
+    <%- include('../api/viewer', { items: view.items, selected: view.selected, here: view.here }) %>
+    <% } %>
+</div>
+
+<%- include('../partials/bottom') %>

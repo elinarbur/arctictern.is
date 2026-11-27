@@ -168,3 +168,56 @@ export async function verifySignedData(der: Uint8Array, opts: VerifyOptions): Pr
   }
   return { valid: true, signer, signingTime, content, sid };
 }
+
+// ---------------------------------------------------------------------------
+// Inspecting (no verification: a detached signature can't be checked without its content)
+// ---------------------------------------------------------------------------
+
+export interface SignedDataInfo {
+  /** eContentType OID (id-data for our signed requests). */
+  contentType: string;
+  /** The signed content isn't carried in the message (our signed requests sign the request, sent alongside). */
+  detached: boolean;
+  content: Uint8Array | null;
+  /** Digest algorithm OIDs the message declares. */
+  digestAlgorithms: string[];
+  signerCount: number;
+  /** The first signer: who, with what, when, and which signed attributes (OIDs). */
+  sid: SignerId | null;
+  digestAlgorithm: string | null;
+  signatureAlgorithm: string | null;
+  signingTime: Date | null;
+  signedAttributes: string[];
+  signatureValue: string | null;
+  /** Certificates carried in the message, DER. */
+  certificates: Uint8Array[];
+}
+
+/** What a CMS SignedData message contains; null if it isn't one. */
+export function inspectSignedData(der: Uint8Array): SignedDataInfo | null {
+  const ci = AsnConvert.parse(der, ContentInfo);
+  if (ci.contentType !== id_signedData) return null;
+  const sd = AsnConvert.parse(ci.content, SignedData);
+  const si = sd.signerInfos[0];
+  const embedded = sd.encapContentInfo.eContent?.single ?? (sd.encapContentInfo.eContent?.any ? new OctetString(sd.encapContentInfo.eContent.any) : undefined);
+  const sid: SignerId | null = !si
+    ? null
+    : si.sid.subjectKeyIdentifier
+      ? { subjectKeyIdentifier: hex(si.sid.subjectKeyIdentifier.buffer) }
+      : { issuer: asnToDn(si.sid.issuerAndSerialNumber!.issuer), serial: hex(si.sid.issuerAndSerialNumber!.serialNumber).replace(/^0+(?=.)/, "") };
+  const st = si?.signedAttrs?.find((a) => a.attrType === id_signingTime);
+  return {
+    contentType: sd.encapContentInfo.eContentType,
+    detached: !embedded,
+    content: embedded ? new Uint8Array(embedded.buffer) : null,
+    digestAlgorithms: [...sd.digestAlgorithms].map((a) => a.algorithm),
+    signerCount: sd.signerInfos.length,
+    sid,
+    digestAlgorithm: si?.digestAlgorithm.algorithm ?? null,
+    signatureAlgorithm: si?.signatureAlgorithm.algorithm ?? null,
+    signingTime: st ? AsnConvert.parse(st.attrValues[0], Time).getTime() : null,
+    signedAttributes: (si?.signedAttrs ?? []).map((a) => a.attrType),
+    signatureValue: si ? hex(si.signature.buffer) : null,
+    certificates: (sd.certificates ?? []).flatMap((c) => (c.certificate ? [new Uint8Array(AsnConvert.serialize(c.certificate))] : [])),
+  };
+}

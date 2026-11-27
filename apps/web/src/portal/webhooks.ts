@@ -1,5 +1,5 @@
 import type { StaffSession } from "@/src/portal/auth/mtls";
-import { portal_component } from "@/src/portal/component";
+import { tools_page } from "@/src/portal/tools-nav";
 import { describe_request, format_size } from "@/src/webhooks/describe";
 import { COMMON_STATUSES, DEFAULT_RESPONSE, LIMITS, reason, validate_response } from "@/src/webhooks/response";
 import {
@@ -23,8 +23,7 @@ import express, { NextFunction, Request, Response } from "express";
  * requests to them arrive live (server-sent events). The receiving side is src/webhooks/receiver.ts.
  */
 
-export const component = portal_component("tools", "/verkfaeri", [{ key: "webhooks", path: "/vefkrokar" }], (t) => t.portal.tools.nav);
-const page = component("webhooks");
+const page = tools_page("webhooks");
 
 const h =
     (fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) =>
