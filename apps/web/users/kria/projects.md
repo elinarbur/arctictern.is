@@ -1,7 +1,7 @@
 ---
-title: Projects
+title: Verkefni
 ---
 
-Nothing here yet. This is `users/kria/projects.md`.
+Ekkert hér ennþá.
 
-[← Back](./)
+[← Til baka](./)
