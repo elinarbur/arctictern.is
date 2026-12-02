@@ -1,37 +1,52 @@
 ---
 title: Kría Elínarbur
-subtitle: IT specialist and software developer in Reykjavík, Iceland. Founder of Arctic Tern.
+subtitle: Forritari og kerfisstjóri í Reykjavík.
 html_title: Kría Elínarbur
-description: Kría Elínarbur is an IT specialist and software developer in Reykjavík, Iceland, and the founder of Arctic Tern ehf. Work in networking, DNS, and payment systems.
+description: Kría Elínarbur er forritari og kerfisstjóri í Reykjavík. Netkerfi, nafnaþjónar og greiðslukerfi.
 ---
 
-Kría Elínarbur (they/them) is an IT specialist and software developer based in Reykjavík, Iceland. Kría founded [Arctic Tern ehf.](/), a company that designs, hosts, and operates technical infrastructure in Iceland and abroad.
+Ég heiti Kría Elínarbur og bý í Reykjavík. Fornafnið mitt er hán.
 
-## Work
+Ég vinn mest við netkerfi, nafnaþjóna og greiðslukerfi. Ég stofnaði [Arctic Tern](/) og rek það.
 
-Kría works mostly in three areas:
+## Þekking og áhugasvið
 
-- **Networking.** Kría operates networks with BGP across several autonomous systems and peers at RIX, the Reykjavík Internet Exchange.
-- **DNS.** Kría builds and runs authoritative DNS with Knot DNS and DNSSEC. This work includes a managed DNS hosting platform for Tölvus hf. and the [dnssec.is](https://dnssec.is) project.
-- **Payment systems.** Kría has worked with card payments in Iceland, including EMV 3-D Secure and ISO 8583.
+- **Netkerfi.** BGP, rekstur á nokkrum sjálfstæðum netkerfum (AS) og jafningjatengingar á RIX.
+- **Nafnaþjónar.** Knot DNS og DNSSEC. Sjálfvirkni með Ansible, með NetBox sem gagnagrunn.
+- **Greiðslukerfi.** Kortagreiðslur á Íslandi, EMV 3-D Secure og ISO 8583.
+- **Forritun.** TypeScript og Node.js, Python og Rust.
+- **Félaga- og skattaréttur.** Íslenskur félagaréttur, virðisaukaskattur og bókhald.
 
-Kría writes software in TypeScript, Node.js, Python, and Rust.
+## Starfsferill
 
-## Background
+<!-- TODO: ártöl og hlutverk -->
 
-Before Arctic Tern, Kría worked at Reiknistofa Fiskmarkaða and at Verifone on Icelandic payment solutions. Kría also founded the IT company Spaugur.
+- **Arctic Tern ehf.** Stofnandi.
+- **Tölvus hf.** Hýst nafnaþjónusta byggð á Knot DNS.
+- **Spaugur.** Stofnandi.
+- **Verifone.** Greiðslulausnir á Íslandi.
+- **Reiknistofa fiskmarkaða.**
 
-The name "Arctic Tern" comes from Kría. In Icelandic, *kría* is the word for the arctic tern.
+## Félagsstörf
 
-## Outside work
+Ég er skátaforingi hjá Skátafélaginu Skjöldungum. <!-- TODO: hvenær byrjaði, hvaða sveit/aldur -->
 
-Kría is a scout leader with Skátafélagið Skjöldungar. Kría also trains with the rescue team Hjálparsveit skáta í Reykjavík.
+Ég er í nýliðaþjálfun hjá Hjálparsveit skáta í Reykjavík. Þjálfuninni lýkur vorið 2028.
 
-Kría edits Icelandic Wikipedia and Wikimedia Commons as [Elinarbur](https://is.wikipedia.org/wiki/Notandi:Elinarbur). Other interests include amateur radio, open infrastructure, and Icelandic geography and language.
+Ég skrifa á íslensku Wikipedíu og Wikimedia Commons undir notandanafninu [Elinarbur](https://is.wikipedia.org/wiki/Notandi:Elinarbur). Ég hef meðal annars unnið að grein um Hlöðuvík á Hornströndum.
 
-## Contact
+## Áhugamál
 
-To contact Kría about work, use the [Arctic Tern contact page](/hafa-samband).
+Ég hef gaman af bílum. Ég stefni á að flytja inn Audi S1 Quattro Sportback frá Þýskalandi.
 
-- [Projects](projects)
-- [Back to Arctic Tern](/)
+Ég geng á fjöll og ferðast um landið. Hornstrandir eru í sérstöku uppáhaldi.
+
+Ég hef áhuga á amatörradíói og bíð eftir leyfi.
+
+Ég hef áhuga á íslensku máli, sérstaklega á góðum íðorðum í tækni.
+
+## Hafa samband
+
+Fyrirspurnir um verkefni fara í gegnum [samskiptasíðu Arctic Tern](/hafa-samband).
+
+- [Verkefni](projects)
