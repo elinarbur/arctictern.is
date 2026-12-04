@@ -27,7 +27,8 @@
             "prisma"
         ],
         "overrides": {
-            "effect@<3.22.1": "^3.22.4"
+            "effect@<3.22.1": "^3.22.4",
+            "cross-spawn@<7.1.0": "^7.1.0"
         }
     },
     "devDependencies": {
