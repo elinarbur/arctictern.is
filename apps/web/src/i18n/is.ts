@@ -2,6 +2,9 @@ import { billing_text } from "./portal-billing";
 import { api_text } from "./portal-api";
 import { status_text } from "./portal-status";
 import { certs_text } from "./portal-certs";
+import { access_text } from "./portal-access";
+import { links_text } from "./links";
+import { secrets_text, uploads_text } from "./portal-links";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
 
@@ -365,6 +368,7 @@ export const is = {
         password: "Leynilykill",
         login_password: "Innskrá með reikningsnúmeri og leynilykli",
     },
+    links: links_text.is,
     payment: {
         html_title: "Greiðsla",
         pay_to: "Greiðsla til",
@@ -672,8 +676,11 @@ export const is = {
         api_keys: api_text.is,
         status: status_text.is,
         cert_tool: certs_text.is,
+        access: access_text.is,
+        uploads: uploads_text.is,
+        secrets: secrets_text.is,
         tools: {
-            nav: { webhooks: "Vefkrókar", certs: "Skilríki" },
+            nav: { webhooks: "Vefkrókar", certs: "Skilríki", uploads: "Upphleðslur", secrets: "Leyndarmál" },
         },
         webhooks: {
             title: "Vefkrókar",

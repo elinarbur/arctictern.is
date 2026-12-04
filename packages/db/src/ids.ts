@@ -64,6 +64,16 @@ export const ID_PREFIXES = {
     status_incident: "stinc",
     /** status_updates: the timeline of an incident */
     status_update: "stupd",
+    /** access_rules: basic auth rules for public routes (Aðgangsstýring) */
+    access_rule: "arule",
+    /** access_credentials: logins those rules accept */
+    access_credential: "acred",
+    /** upload_links: links people upload files to (/senda/<token>) */
+    upload_link: "uplink",
+    /** upload_files: files uploaded to them */
+    upload_file: "upfile",
+    /** secret_links: secrets asked for or shared (/leyndarmal/<token>) */
+    secret_link: "secret",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;

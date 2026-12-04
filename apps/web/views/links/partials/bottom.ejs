@@ -1,0 +1,14 @@
+                </div>
+
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-4 pt-2 text-xs text-black/50">
+                    <span><%= t.links.common.contact %></span>
+                    <div class="flex gap-4">
+                        <% for (const alt of alternates) { if (alt.current) continue; %>
+                        <a href="<%= alt.href %>" hreflang="<%= alt.locale %>" class="hover:text-black" data-keep-hash><%= alt.flag %> <%= alt.name %></a>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </body>
+</html>

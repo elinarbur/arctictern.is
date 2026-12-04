@@ -1,0 +1,132 @@
+<% const tu = t.portal.uploads; %>
+<%- include('../partials/top', { page_title: link.label }) %>
+<%
+    const chip = { open: 'bg-green-100 text-green-900', closed: 'bg-gray-100 text-black/60', expired: 'bg-gray-100 text-black/60', full: 'bg-yellow-100 text-black/70' };
+    const btn = "flex h-9 items-center gap-1.5 bg-gray-100 px-3 text-xs font-medium transition-colors duration-200 hover:bg-gray-200";
+    const copy = (value, label = tu.copy) => `<button type="button" class="${btn}" data-copy="${value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" data-copied="${tu.copied}">${include('../partials/icon', { name: 'copy', cls: 'size-3.5' })} <span data-copy-label>${label}</span></button>`;
+    const link_url = upload_url(link.token);
+    const pw = link.password_hash ? ' -u :PASSWORD' : '';
+    const curl = link.encryption === 'NONE'
+        ? `curl${pw} -T file.zip ${link_url}/`
+        : `curl -o key.asc ${link_url}/lykill.asc\ngpg --encrypt --recipient-file key.asc file.zip\ncurl${pw} -T file.zip.gpg ${link_url}/`;
+    const fmt = (n) => t.links.bytes(n);
+%>
+
+<a href="<%= url(uploads_base) %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= tu.title %>
+</a>
+<div class="mt-3 flex flex-wrap items-center gap-3">
+    <h1 class="text-2xl font-semibold"><%= link.label %></h1>
+    <span class="px-1.5 py-0.5 text-xs font-medium <%= chip[status] %>"><%= tu.statuses[status] %></span>
+</div>
+
+<% if (saved) { %>
+<div class="mt-5 flex items-center gap-2 bg-green-100 p-3 text-sm text-green-900"><%- include('../partials/icon', { name: 'check', cls: 'size-5 shrink-0' }) %> <span><%= tu.saved %></span></div>
+<% } %>
+
+<div class="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
+    <div class="min-w-0 space-y-4">
+        <section class="bg-white p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold"><%= tu.link %></h2>
+                <div class="flex gap-2">
+                    <%- copy(link_url) %>
+                    <a href="<%= link_url %>" target="_blank" rel="noopener" hx-boost="false" class="<%= btn %>"><%- include('../partials/icon', { name: 'external', cls: 'size-3.5' }) %> <%= tu.open_link %></a>
+                </div>
+            </div>
+            <p class="mt-3 bg-gray-50 px-3 py-2 font-mono text-[13px] break-all"><%= link_url %></p>
+            <dl class="mt-5 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
+                <div><dt class="text-xs text-black/50"><%= tu.files %></dt><dd class="mt-0.5 tabular-nums"><%= tu.files_of(files.length, link.max_files) %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= tu.expires_at %></dt><dd class="mt-0.5"><%= link.expires_at ? datetime(link.expires_at) : tu.never %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= tu.password %></dt><dd class="mt-0.5"><%= link.password_hash ? tu.password_set : '–' %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= tu.max_size %></dt><dd class="mt-0.5"><%= link.max_file_bytes ? fmt(link.max_file_bytes) : '–' %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= tu.encryption %></dt><dd class="mt-0.5"><%= tu.encryption_options[link.encryption] %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= tu.created %></dt><dd class="mt-0.5"><%= datetime(link.created_at) %><% if (link.created_by) { %> <%= tu.by %> <%= link.created_by %><% } %></dd></div>
+            </dl>
+            <details class="mt-5">
+                <summary class="cursor-pointer text-xs font-medium text-black/60 hover:text-black"><%= tu.curl %></summary>
+                <div class="mt-2 mb-1.5 flex justify-end"><%- copy(curl) %></div>
+                <pre class="overflow-x-auto bg-gray-50 px-3 py-2 font-mono text-xs leading-5"><%= curl %></pre>
+            </details>
+        </section>
+
+        <section class="bg-white">
+            <h2 class="px-6 pt-6 text-lg font-semibold"><%= tu.files %></h2>
+            <% if (!files.length) { %>
+            <p class="px-6 pt-3 pb-6 text-sm text-black/50"><%= tu.no_files %></p>
+            <% } else { %>
+            <div class="relative mt-2 overflow-x-auto pb-3">
+                <table class="w-full text-left text-sm">
+                    <thead class="text-xs text-black/50">
+                        <tr>
+                            <th class="px-6 pt-2 pb-2 font-medium"><%= tu.label %></th>
+                            <th class="px-3 pt-2 pb-2 text-right font-medium"><%= tu.size %></th>
+                            <th class="hidden px-3 pt-2 pb-2 font-medium md:table-cell"><%= tu.uploaded %></th>
+                            <th class="px-6 pt-2 pb-2"><span class="sr-only"><%= tu.download %></span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="align-top">
+                        <% for (const f of files) { const href = uploads_base + '/' + link.id + '/skrar/' + f.id; %>
+                        <tr class="transition-colors duration-200 hover:bg-yellow-50">
+                            <td class="px-6 py-3">
+                                <span class="font-medium break-all"><%= f.name %></span>
+                                <% if (f.encrypted) { %><span class="ml-1 inline-flex items-center gap-1 bg-black px-1.5 py-0.5 align-middle text-[11px] font-medium text-gray-100"><%- include('../partials/icon', { name: 'lock', cls: 'size-3' }) %> <%= tu.encrypted_chip %></span><% } %>
+                                <p class="text-xs text-black/50 md:hidden"><%= datetime(f.completed_at || f.created_at) %></p>
+                            </td>
+                            <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums"><%= fmt(f.size) %></td>
+                            <td class="hidden px-3 py-3 whitespace-nowrap text-black/60 md:table-cell"><%= datetime(f.completed_at || f.created_at) %><% if (f.uploader_ip) { %><p class="font-mono text-xs text-black/40"><%= f.uploader_ip %></p><% } %></td>
+                            <td class="px-6 py-2">
+                                <div class="flex flex-wrap justify-end gap-1.5">
+                                    <% if (f.encrypted && link.private_key_enc) { %>
+                                    <a href="<%= url(href + '?afkodad=1') %>" hx-boost="false" class="<%= btn %>"><%- include('../partials/icon', { name: 'download', cls: 'size-3.5' }) %> <%= tu.download_decrypted %></a>
+                                    <a href="<%= url(href) %>" hx-boost="false" class="<%= btn %>">.gpg</a>
+                                    <% } else { %>
+                                    <a href="<%= url(href) %>" hx-boost="false" class="<%= btn %>"><%- include('../partials/icon', { name: 'download', cls: 'size-3.5' }) %> <%= f.encrypted ? tu.download_encrypted : tu.download %></a>
+                                    <% } %>
+                                    <form method="post" action="<%= url(href + '/eyda') %>" hx-confirm="<%= tu.confirm_delete_file %>"><button type="submit" class="flex h-9 items-center px-2 text-xs text-black/50 transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= tu.delete %></button></form>
+                                </div>
+                            </td>
+                        </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+            <% } %>
+        </section>
+    </div>
+
+    <aside class="min-w-0 space-y-4">
+        <% if (key) { %>
+        <section class="bg-white p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm font-semibold"><%= tu.key %></h2>
+                <a href="<%= link_url %>/lykill.asc" hx-boost="false" class="<%= btn %>"><%- include('../partials/icon', { name: 'download', cls: 'size-3.5' }) %> .asc</a>
+            </div>
+            <dl class="mt-3 space-y-2 text-sm">
+                <div><dt class="text-xs text-black/50"><%= tu.fingerprint %></dt><dd class="font-mono text-xs break-all"><%= key.fingerprint %></dd></div>
+                <div><dt class="text-xs text-black/50">User ID</dt><dd class="text-xs break-all"><%= key.user_ids.join(', ') %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= tu.encryption %></dt><dd class="text-xs"><%= key.algorithm %> · <%= tu.encryption_hints[link.encryption] %></dd></div>
+            </dl>
+        </section>
+        <% } %>
+
+        <details class="bg-white" <%= Object.keys(errors).length ? 'open' : '' %>>
+            <summary class="cursor-pointer px-6 py-4 text-sm font-semibold"><%= tu.settings %></summary>
+            <form method="post" action="<%= url(uploads_base + '/' + link.id) %>" class="space-y-5 px-6 pb-6" novalidate autocomplete="off">
+                <%- include('upload-settings', { values, errors, existing: link }) %>
+                <button type="submit" class="flex h-10 items-center bg-black px-4 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= tu.save %></button>
+            </form>
+        </details>
+
+        <div class="flex flex-wrap gap-2">
+            <form method="post" action="<%= url(uploads_base + '/' + link.id + '/loka') %>">
+                <button type="submit" class="h-10 bg-white px-4 text-sm font-medium transition-colors duration-200 hover:bg-gray-200"><%= link.closed_at ? tu.reopen : tu.close %></button>
+            </form>
+            <form method="post" action="<%= url(uploads_base + '/' + link.id + '/eyda') %>" hx-confirm="<%= tu.confirm_delete %>">
+                <button type="submit" class="h-10 bg-white px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= tu.delete_link %></button>
+            </form>
+        </div>
+    </aside>
+</div>
+
+<%- include('../partials/bottom') %>

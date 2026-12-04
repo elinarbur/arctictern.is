@@ -1,0 +1,106 @@
+<% const ta = t.portal.access; const tf = ta.form; %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const msg = (k, hint) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : (hint ? `<p class="mt-1 text-xs text-black/50">${hint}</p>` : "");
+    const v = (k) => typeof values[k] === 'string' ? values[k] : '';
+    const heading = rule ? tf.edit_title : tf.new_title;
+    const chosen = values.credential_ids || [];
+%>
+<%- include('../partials/top', { page_title: heading }) %>
+
+<a href="<%= url(access_base) %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= ta.title %>
+</a>
+<h1 class="mt-3 text-2xl font-semibold"><%= heading %><% if (rule) { %> <span class="text-black/40">#<%= rule.position %></span><% } %></h1>
+
+<form method="post" action="<%= url(access_base + '/reglur' + (rule ? '/' + rule.id : '')) %>" class="mt-6 max-w-3xl bg-white p-6 sm:p-8" novalidate autocomplete="off">
+    <div class="space-y-6">
+        <div class="grid gap-5 sm:grid-cols-[minmax(0,1fr)_16rem] sm:gap-4">
+            <div>
+                <label for="pattern" class="<%= label %>"><%= ta.pattern %></label>
+                <input id="pattern" name="pattern" value="<%= v('pattern') %>" placeholder="/*" class="<%= input %> font-mono text-[13px]" aria-invalid="<%= !!errors.pattern %>" spellcheck="false" <%= rule ? '' : 'autofocus' %> />
+                <%- msg('pattern', tf.pattern_hint) %>
+            </div>
+            <% if (!rule) { %>
+            <div>
+                <label for="position" class="<%= label %>"><%= tf.place %></label>
+                <select id="position" name="position" class="<%= input %>">
+                    <% for (const r of rules) { %><option value="<%= r.position %>" <%= v('position') === String(r.position) ? 'selected' : '' %>><%= tf.place_before(r.position, r.pattern) %></option><% } %>
+                    <option value="" <%= !v('position') ? 'selected' : '' %>><%= tf.place_last %></option>
+                </select>
+            </div>
+            <% } %>
+        </div>
+
+        <fieldset>
+            <legend class="<%= label %>"><%= ta.action %></legend>
+            <div class="grid gap-2 sm:grid-cols-2">
+                <% for (const a of ['AUTH', 'ALLOW']) { %>
+                <label class="flex cursor-pointer gap-3 bg-gray-100 p-4 transition-colors duration-200 hover:bg-gray-200/70 has-[:checked]:bg-yellow-100">
+                    <input type="radio" name="action" value="<%= a %>" class="mt-0.5 size-4 accent-black" <%= values.action === a ? 'checked' : '' %> />
+                    <span><span class="block text-sm font-medium"><%= ta.actions[a] %></span><span class="mt-0.5 block text-xs text-black/60"><%= ta.action_hints[a] %></span></span>
+                </label>
+                <% } %>
+            </div>
+        </fieldset>
+
+        <div class="space-y-6" data-show-if="action=AUTH">
+            <fieldset>
+                <legend class="<%= label %>"><%= tf.credentials %></legend>
+                <% if (credentials.length) { %>
+                <div class="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                    <% for (const c of credentials) { %>
+                    <label class="flex items-start gap-2 text-sm">
+                        <input type="checkbox" name="credential_ids" value="<%= c.id %>" class="mt-0.5 size-4 shrink-0 accent-black" <%= chosen.includes(c.id) ? 'checked' : '' %> />
+                        <span class="min-w-0"><span class="block font-medium"><%= c.name %></span><span class="block font-mono text-xs text-black/50"><%= c.username %></span></span>
+                    </label>
+                    <% } %>
+                </div>
+                <% } %>
+                <p class="mt-2 text-xs text-black/50"><%= tf.credentials_hint %></p>
+            </fieldset>
+
+            <details class="bg-gray-50 p-4" <%= errors.new_username || errors.new_password || v('new_username') || !credentials.length ? 'open' : '' %>>
+                <summary class="cursor-pointer text-sm font-medium"><%= tf.new_inline %></summary>
+                <p class="mt-1 text-xs text-black/50"><%= tf.new_inline_hint %></p>
+                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="new_username" class="<%= label %>"><%= ta.login_form.username %></label>
+                        <input id="new_username" name="new_username" value="<%= v('new_username') %>" class="<%= input %> bg-white font-mono text-[13px]" aria-invalid="<%= !!errors.new_username %>" spellcheck="false" />
+                        <%- msg('new_username') %>
+                    </div>
+                    <div>
+                        <label for="new_password" class="<%= label %>"><%= ta.login_form.password %></label>
+                        <input id="new_password" name="new_password" value="<%= v('new_password') %>" class="<%= input %> bg-white font-mono text-[13px]" aria-invalid="<%= !!errors.new_password %>" spellcheck="false" />
+                        <%- msg('new_password', ta.login_form.password_hint) %>
+                    </div>
+                </div>
+            </details>
+
+            <div class="sm:w-1/2">
+                <label for="realm" class="<%= label %>"><%= tf.realm %></label>
+                <input id="realm" name="realm" value="<%= v('realm') %>" placeholder="Arctic Tern" class="<%= input %>" />
+                <%- msg('realm', tf.realm_hint) %>
+            </div>
+        </div>
+
+        <div>
+            <label for="note" class="<%= label %>"><%= tf.note %></label>
+            <input id="note" name="note" value="<%= v('note') %>" class="<%= input %>" />
+        </div>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" class="size-4 accent-black" <%= values.enabled ? 'checked' : '' %> /> <%= tf.enabled %></label>
+    </div>
+    <div class="mt-8 flex items-center gap-4">
+        <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= rule ? tf.save : tf.create %></button>
+        <a href="<%= url(access_base) %>" class="text-sm text-black/60 hover:text-black"><%= tf.cancel %></a>
+    </div>
+</form>
+
+<% if (rule) { %>
+<form method="post" action="<%= url(access_base + '/reglur/' + rule.id + '/eyda') %>" hx-confirm="<%= tf.confirm_delete %>" class="mt-4 max-w-3xl">
+    <button type="submit" class="h-10 bg-white px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= tf.delete %></button>
+</form>
+<% } %>
+
+<%- include('../partials/bottom') %>

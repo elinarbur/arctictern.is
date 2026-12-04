@@ -11,6 +11,11 @@ import { web_services_router } from "@/src/routers/web-services";
 import { hook_receiver } from "@/src/webhooks/receiver";
 import { api_router } from "@/src/api/router";
 import { status_banner, status_page } from "@/src/status/public";
+import { access_gate } from "@/src/access/gate";
+import { kv_connect, rate_limit_store } from "@/src/kv";
+import { OPENPGP_BROWSER_FILE } from "@/src/links/pgp";
+import { secret_public_router } from "@/src/links/secret-public";
+import { upload_public_router } from "@/src/links/upload-public";
 import { randomUUID } from "crypto";
 import express, { Request, Response } from "express";
 import { statSync } from "fs";
@@ -34,10 +39,43 @@ app.set("view engine", "ejs");
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
+// Redis (src/kv.ts): shared counters, rate limits and locks. Connects in the background; memory until then.
+kv_connect();
+
+// Aðgangsstýring: basic auth on public routes by rule (src/access/gate.ts). First, so it covers static files too.
+app.use(access_gate);
+
+app.use((req, res, next) => {
+    res.locals._version = process.env.SOURCE_COMMIT;
+    res.locals._generated = new Date().toISOString();
+    res.locals._client_ip = req.ip;
+    res.locals._pathname = req.path;
+    res.locals.css_version = css_version();
+
+    next();
+});
+
 // Webhook explorer's public URLs: before the body parsers, so bodies are recorded exactly as sent.
 app.use("/hook", hook_receiver);
 // The API (src/api/): also before the body parsers, since signed requests sign the raw body.
 app.use("/api", api_router);
+
+/** For views/partials/doc-info.ejs: the rate limit that applied to this request. */
+const ratelimit_locals = (req: Request, res: Response, next: () => void) => {
+    // @ts-expect-error
+    res.locals._ratelimit = req.rateLimit;
+    next();
+};
+
+// Upload and secret links (src/links/): also before the body parsers, the bodies are files and secrets.
+const links_limit = [
+    rateLimit({ windowMs: 15 * 60 * 1000, limit: 2000, standardHeaders: "draft-6", legacyHeaders: false, ipv6Subnet: 56, store: rate_limit_store("links"), passOnStoreError: true }),
+    ratelimit_locals,
+];
+app.use("/en/senda", links_limit, with_locale("en"), upload_public_router);
+app.use("/senda", links_limit, with_locale("is"), upload_public_router);
+app.use("/en/leyndarmal", links_limit, with_locale("en"), secret_public_router);
+app.use("/leyndarmal", links_limit, with_locale("is"), secret_public_router);
 
 app.use(express.json());
 app.use(express.urlencoded());
@@ -48,22 +86,15 @@ app.use(
         standardHeaders: "draft-6",
         legacyHeaders: false,
         ipv6Subnet: 56,
+        store: rate_limit_store("site"),
+        passOnStoreError: true,
     }),
 );
+app.use(ratelimit_locals);
 app.use("/", express.static("webroot"));
+// openpgp.js for the browser (upload and secret links encrypt before sending), straight from node_modules.
+app.get("/public/static/vendor/openpgp.min.mjs", (req, res) => res.sendFile(OPENPGP_BROWSER_FILE, { maxAge: "7d", dotfiles: "allow", headers: { "Content-Type": "text/javascript" } }));
 app.use("/public/static", express.static("static"));
-app.use((req, res, next) => {
-    res.locals._version = process.env.SOURCE_COMMIT;
-    res.locals._generated = new Date().toISOString();
-    res.locals._client_ip = req.ip;
-    res.locals._pathname = req.path;
-    // @ts-expect-error
-    res.locals._ratelimit = req.rateLimit;
-    res.locals.css_version = css_version();
-
-    next();
-});
-
 app.get("/health", (_req, res) => {
     return res.status(200).send("OK");
 });

@@ -4,6 +4,7 @@ import { get_credential } from "@/src/api/store";
 import { status_api } from "@/src/api/status";
 import express, { NextFunction, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
+import { rate_limit_store } from "@/src/kv";
 
 /**
  * The API, at /api (served at arctictern.is/api for "Authorization: x509 …" and at mtls.arctictern.is/api for
@@ -20,7 +21,7 @@ import rateLimit from "express-rate-limit";
 
 const router = express.Router();
 
-router.use(rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: "draft-6", legacyHeaders: false }));
+router.use(rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: "draft-6", legacyHeaders: false, store: rate_limit_store("api"), passOnStoreError: true }));
 // The raw body: signed requests sign its hash, so it has to be exactly as sent. Parsed per route as needed.
 router.use(express.raw({ type: () => true, limit: "1mb" }));
 

@@ -2,6 +2,7 @@ import { deploy_env } from "@/src/portal/auth/deploy-env";
 import { createHash, createHmac, randomBytes, timingSafeEqual, X509Certificate } from "crypto";
 import type { NextFunction, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
+import { rate_limit_store } from "@/src/kv";
 import { readFileSync } from "fs";
 import type { TLSSocket } from "tls";
 
@@ -335,6 +336,8 @@ const password_matches = (given: unknown, expected: string) =>
 const password_limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
+    store: rate_limit_store("portal_sign_in"),
+    passOnStoreError: true,
     standardHeaders: "draft-6",
     legacyHeaders: false,
     ipv6Subnet: 56,

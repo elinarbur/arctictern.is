@@ -1,4 +1,5 @@
 import { db, is_id, new_id, Prisma } from "@arctictern/db";
+import { rate_limit_store } from "@/src/kv";
 import { COUNTRY_CODES } from "@/src/payments/countries";
 import { format_amount, type Payable } from "@/src/payments/types";
 import {
@@ -110,6 +111,8 @@ export const checkout_router = (source: PayableSource) => {
     const api_limiter = rateLimit({
         windowMs: 15 * 60 * 1000,
         limit: 20,
+        store: rate_limit_store(`checkout_${source.kind}`),
+        passOnStoreError: true,
         standardHeaders: "draft-6",
         legacyHeaders: false,
         ipv6Subnet: 56,

@@ -1,0 +1,98 @@
+<% const tu = t.links.upload; const tc = t.links.common; %>
+<%- include('partials/top', { html_title: tu.html_title }) %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const encrypted = link.encryption !== 'NONE';
+    const fmt_date = (d) => new Intl.DateTimeFormat(lang === 'is' ? 'is-IS' : 'en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Atlantic/Reykjavik' }).format(d);
+    const pw = link.password_hash ? (lang === 'is' ? ' -u :lykilorð' : ' -u :password') : '';
+    const file_word = lang === 'is' ? 'skra.zip' : 'file.zip';
+%>
+
+<div class="bg-yellow-300 px-6 py-6 sm:px-8">
+    <p class="text-sm text-black/70"><%= tu.title %></p>
+    <h1 class="mt-2 text-2xl font-semibold tracking-tight"><%= link.label %></h1>
+    <% if (link.message) { %><p class="mt-2 text-sm whitespace-pre-line text-black/80"><%= link.message %></p><% } %>
+    <% if (status === 'open' && !locked) { %>
+    <ul class="mt-4 space-y-0.5 text-xs text-black/70">
+        <% if (remaining !== null) { %><li><%= tu.remaining(remaining) %></li><% } %>
+        <% if (link.max_file_bytes) { %><li><%= tu.max_size(t.links.bytes(link.max_file_bytes)) %></li><% } %>
+        <% if (link.expires_at) { %><li><%= tc.expires %> <%= fmt_date(link.expires_at) %></li><% } %>
+    </ul>
+    <% } %>
+</div>
+
+<% if (status !== 'open') { %>
+<div class="px-6 py-8 sm:px-8">
+    <p class="text-sm"><%= tu.closed[status] %></p>
+</div>
+
+<% } else if (locked) { %>
+<form method="post" action="<%= url(base) %>" class="px-6 py-6 sm:px-8" novalidate>
+    <p class="text-sm text-black/70"><%= tc.password_intro %></p>
+    <label for="password" class="mt-4 mb-1.5 block text-sm text-black/60"><%= tc.password %></label>
+    <input id="password" name="password" type="password" autocomplete="off" class="<%= input %>" aria-invalid="<%= !!password_error %>" autofocus />
+    <% if (password_error) { %><p class="mt-1 text-xs text-red-600" role="alert"><%= password_error %></p><% } %>
+    <button type="submit" class="mt-5 flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= tc.unlock %></button>
+</form>
+
+<% } else if (!storage_ready) { %>
+<div class="px-6 py-8 sm:px-8"><p class="text-sm"><%= tu.errors.no_storage %></p></div>
+
+<% } else { %>
+<div class="px-6 py-6 sm:px-8">
+    <noscript><p class="mb-4 bg-red-50 px-4 py-3 text-sm text-red-800"><%= tc.noscript %></p></noscript>
+
+    <div data-upload-root>
+        <label data-drop class="flex cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed border-black/15 px-6 py-10 text-center transition-colors duration-200 hover:border-black/40 hover:bg-gray-50 data-[over]:border-black data-[over]:bg-yellow-50">
+            <svg viewBox="0 0 24 24" class="size-8 text-black/40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9M4.5 15v4.5h15V15" /></svg>
+            <span class="font-medium"><%= tu.drop %></span>
+            <span class="text-sm text-black/50"><%= tu.or %> <span class="underline underline-offset-2"><%= remaining === 1 ? tu.choose_one : tu.choose %></span></span>
+            <input type="file" class="sr-only" data-file-input <%= remaining === 1 ? '' : 'multiple' %> />
+        </label>
+
+        <p class="mt-3 flex items-start gap-2 text-xs leading-5 text-black/60">
+            <svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>
+            <span><%= encrypted ? tu.encrypted : tu.not_encrypted %></span>
+        </p>
+
+        <ul class="mt-5 space-y-3" data-file-list></ul>
+
+        <% if (received.length) { %>
+        <div class="mt-6">
+            <h2 class="text-xs font-medium text-black/50"><%= tu.received %></h2>
+            <ul class="mt-2 space-y-1 text-sm">
+                <% for (const f of received) { %>
+                <li class="flex items-center justify-between gap-3"><span class="min-w-0 truncate"><%= f.name %></span><span class="shrink-0 text-xs text-black/50 tabular-nums"><%= t.links.bytes(f.size) %></span></li>
+                <% } %>
+            </ul>
+        </div>
+        <% } %>
+    </div>
+
+    <details class="mt-8 text-sm">
+        <summary class="cursor-pointer font-medium text-black/70 hover:text-black"><%= tu.curl.title %></summary>
+        <% if (encrypted) { %>
+        <p class="mt-3 text-xs text-black/60"><%= tu.curl.encrypt %></p>
+        <pre class="mt-2 overflow-x-auto bg-gray-50 px-3 py-2 font-mono text-xs leading-5">curl -o arctictern.asc <%= public_url %>/lykill.asc
+gpg --encrypt --recipient-file arctictern.asc <%= file_word %>
+curl<%= pw %> -T <%= file_word %>.gpg <%= public_url %>/</pre>
+        <% if (fingerprint) { %><p class="mt-2 text-xs text-black/50"><%= tc.fingerprint %>: <span class="font-mono"><%= fingerprint %></span></p><% } %>
+        <% } else { %>
+        <p class="mt-3 text-xs text-black/60"><%= tu.curl.plain %></p>
+        <pre class="mt-2 overflow-x-auto bg-gray-50 px-3 py-2 font-mono text-xs leading-5">curl<%= pw %> -T <%= file_word %> <%= public_url %>/</pre>
+        <% } %>
+    </details>
+</div>
+
+<script type="application/json" id="upload_config"><%- JSON.stringify({
+    base: url(base),
+    part_size,
+    remaining,
+    max_file_bytes: link.max_file_bytes,
+    public_key: encrypted ? link.public_key : null,
+    text: { encrypting: tu.encrypting, sending: tu.sending, done: tu.done, failed: tu.failed, cancel: tu.cancel, too_large: tu.errors.too_large, full: tu.errors.full, empty: tu.empty },
+}).replace(/</g, "\\u003c") %></script>
+<script src="/public/static/js/upload-link.js?v=<%= css_version %>" defer></script>
+<% } %>
+
+<%- include('partials/bottom') %>

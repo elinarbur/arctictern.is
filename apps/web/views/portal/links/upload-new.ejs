@@ -1,0 +1,44 @@
+<% const tu = t.portal.uploads; %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const msg = (k, hint) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : (hint ? `<p class="mt-1 text-xs text-black/50">${hint}</p>` : "");
+    const v = (k) => typeof values[k] === 'string' ? values[k] : '';
+    const choice = "flex cursor-pointer gap-3 bg-gray-100 p-4 transition-colors duration-200 hover:bg-gray-200/70 has-[:checked]:bg-yellow-100 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50";
+%>
+<%- include('../partials/top', { page_title: tu.new }) %>
+
+<a href="<%= url(uploads_base) %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= tu.title %>
+</a>
+<h1 class="mt-3 text-2xl font-semibold"><%= tu.new %></h1>
+
+<form method="post" action="<%= url(uploads_base) %>" class="mt-6 max-w-3xl bg-white p-6 sm:p-8" novalidate autocomplete="off">
+    <div class="space-y-6">
+        <%- include('upload-settings', { values, errors, existing: null }) %>
+
+        <fieldset>
+            <legend class="<%= label %>"><%= tu.encryption %></legend>
+            <div class="grid gap-2 sm:grid-cols-3">
+                <% for (const e of ['SERVER_KEY', 'OWN_KEY', 'NONE']) { %>
+                <label class="<%= choice %>">
+                    <input type="radio" name="encryption" value="<%= e %>" class="mt-0.5 size-4 shrink-0 accent-black" <%= values.encryption === e ? 'checked' : '' %> <%= e === 'SERVER_KEY' && !can_encrypt ? 'disabled' : '' %> />
+                    <span><span class="block text-sm font-medium"><%= tu.encryption_options[e] %></span><span class="mt-0.5 block text-xs text-black/60"><%= tu.encryption_hints[e] %></span></span>
+                </label>
+                <% } %>
+            </div>
+            <%- msg('encryption', can_encrypt ? '' : tu.no_settings_key) %>
+            <div class="mt-4" data-show-if="encryption=OWN_KEY">
+                <label for="own_key" class="<%= label %>"><%= tu.own_key %></label>
+                <textarea id="own_key" name="own_key" rows="6" spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----" class="block w-full bg-gray-100 p-3 font-mono text-xs leading-5 transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50" aria-invalid="<%= !!errors.own_key %>"><%= v('own_key') %></textarea>
+                <%- msg('own_key') %>
+            </div>
+        </fieldset>
+    </div>
+    <div class="mt-8 flex items-center gap-4">
+        <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= tu.create %></button>
+        <a href="<%= url(uploads_base) %>" class="text-sm text-black/60 hover:text-black"><%= tu.cancel %></a>
+    </div>
+</form>
+
+<%- include('../partials/bottom') %>

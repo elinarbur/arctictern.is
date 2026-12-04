@@ -8,6 +8,7 @@ export const settings_page = portal_component(
         { key: "payday", path: "/payday" },
         { key: "verifone", path: "/verifone" },
         { key: "api", path: "/api" },
+        { key: "access", path: "/adgangur" },
     ],
     (t) => t.portal.settings.nav,
 );

@@ -1,0 +1,64 @@
+<%#
+    The settings of an upload link, shared by the new link form and the link page. Locals: values, errors,
+    existing (the link when editing, else null).
+%>
+<%
+    const tu = t.portal.uploads;
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const msg = (k, hint) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : (hint ? `<p class="mt-1 text-xs text-black/50">${hint}</p>` : "");
+    const v = (k) => typeof values[k] === 'string' ? values[k] : '';
+%>
+<div>
+    <label for="label" class="<%= label %>"><%= tu.label %></label>
+    <input id="label" name="label" value="<%= v('label') %>" class="<%= input %>" aria-invalid="<%= !!errors.label %>" <%= existing ? '' : 'autofocus' %> />
+    <%- msg('label', tu.label_hint) %>
+</div>
+<div>
+    <label for="message" class="<%= label %>"><%= tu.message %></label>
+    <textarea id="message" name="message" rows="2" class="block w-full bg-gray-100 p-3 text-sm transition-colors duration-200 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none"><%= v('message') %></textarea>
+    <%- msg('message', tu.message_hint) %>
+</div>
+<div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+    <div>
+        <label for="password" class="<%= label %>"><%= existing && existing.password_hash ? tu.password_new : tu.password %></label>
+        <input id="password" name="password" value="<%= v('password') %>" class="<%= input %> font-mono text-[13px]" aria-invalid="<%= !!errors.password %>" spellcheck="false" />
+        <%- msg('password', existing && existing.password_hash ? tu.password_keep : tu.password_hint) %>
+        <% if (existing && existing.password_hash) { %>
+        <label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" name="clear_password" value="1" class="size-4 accent-black" /> <%= tu.password_clear %></label>
+        <% } %>
+    </div>
+    <div>
+        <label for="expires" class="<%= label %>"><%= tu.expires %></label>
+        <select id="expires" name="expires" class="<%= input %>" aria-invalid="<%= !!errors.expires %>">
+            <% if (existing) { %><option value="" <%= !v('expires') ? 'selected' : '' %>><%= tu.expires_keep %> (<%= existing.expires_at ? datetime(existing.expires_at) : tu.never %>)</option><% } %>
+            <% for (const d of expiry_days) { %><option value="<%= d %>" <%= v('expires') === String(d) ? 'selected' : '' %>><%= tu.expiry[d] %></option><% } %>
+        </select>
+        <%- msg('expires') %>
+    </div>
+</div>
+<fieldset>
+    <legend class="<%= label %>"><%= tu.uses %></legend>
+    <div class="flex flex-wrap gap-x-6 gap-y-2">
+        <% for (const u of ['single', 'multi']) { %>
+        <label class="flex items-center gap-2 text-sm"><input type="radio" name="uses" value="<%= u %>" class="size-4 accent-black" <%= values.uses === u ? 'checked' : '' %> /> <%= tu.use_options[u] %></label>
+        <% } %>
+    </div>
+</fieldset>
+<div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+    <div data-show-if="uses=multi">
+        <label for="max_files" class="<%= label %>"><%= tu.max_files %></label>
+        <input id="max_files" name="max_files" value="<%= v('max_files') %>" inputmode="numeric" class="<%= input %> tabular-nums" aria-invalid="<%= !!errors.max_files %>" />
+        <%- msg('max_files', tu.max_files_hint) %>
+    </div>
+    <div>
+        <label for="max_size" class="<%= label %>"><%= tu.max_size %></label>
+        <div class="flex gap-2">
+            <input id="max_size" name="max_size" value="<%= v('max_size') %>" inputmode="decimal" class="<%= input %> tabular-nums" aria-invalid="<%= !!errors.max_size %>" />
+            <select name="size_unit" class="block h-11 w-24 shrink-0 bg-gray-100 px-3 text-sm focus:bg-gray-200 focus:outline-none" aria-label="<%= tu.size %>">
+                <% for (const u of ['MB', 'GB']) { %><option <%= values.size_unit === u ? 'selected' : '' %>><%= u %></option><% } %>
+            </select>
+        </div>
+        <%- msg('max_size', tu.max_size_hint) %>
+    </div>
+</div>

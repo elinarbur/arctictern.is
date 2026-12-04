@@ -1,0 +1,53 @@
+<% const ta = t.portal.access; const tl = ta.login_form; %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const msg = (k, hint) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : (hint ? `<p class="mt-1 text-xs text-black/50">${hint}</p>` : "");
+    const v = (k) => typeof values[k] === 'string' ? values[k] : '';
+    const heading = login ? login.name : tl.new_title;
+%>
+<%- include('../partials/top', { page_title: heading }) %>
+
+<a href="<%= url(access_base) %>" class="inline-flex items-center gap-1.5 text-sm text-black/60 hover:text-black">
+    <%- include('../partials/icon', { name: 'arrow-left', cls: 'size-4' }) %> <%= ta.title %>
+</a>
+<h1 class="mt-3 text-2xl font-semibold"><%= heading %></h1>
+<% if (login) { %>
+<p class="mt-1 text-sm text-black/60">
+    <% if (used_by.length) { %><%= ta.used_by %>: <% used_by.forEach((r, i) => { %><%= i ? ', ' : '' %><a href="<%= url(access_base + '/reglur/' + r.id) %>" class="font-mono text-[13px] underline decoration-black/20 underline-offset-2 hover:decoration-black"><%= r.pattern %></a><% }) %><% } else { %><%= ta.unused %><% } %>
+</p>
+<% } %>
+
+<form method="post" action="<%= url(access_base + '/notendur' + (login ? '/' + login.id : '')) %>" class="mt-6 max-w-3xl bg-white p-6 sm:p-8" novalidate autocomplete="off">
+    <div class="space-y-5">
+        <div>
+            <label for="name" class="<%= label %>"><%= tl.name %></label>
+            <input id="name" name="name" value="<%= v('name') %>" class="<%= input %>" aria-invalid="<%= !!errors.name %>" <%= login ? '' : 'autofocus' %> />
+            <%- msg('name', tl.name_hint) %>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <div>
+                <label for="username" class="<%= label %>"><%= tl.username %></label>
+                <input id="username" name="username" value="<%= v('username') %>" class="<%= input %> font-mono text-[13px]" aria-invalid="<%= !!errors.username %>" spellcheck="false" />
+                <%- msg('username') %>
+            </div>
+            <div>
+                <label for="password" class="<%= label %>"><%= tl.password %></label>
+                <input id="password" name="password" value="<%= v('password') %>" class="<%= input %> font-mono text-[13px]" aria-invalid="<%= !!errors.password %>" spellcheck="false" />
+                <%- msg('password', login ? tl.password_keep : tl.password_hint) %>
+            </div>
+        </div>
+    </div>
+    <div class="mt-8 flex items-center gap-4">
+        <button type="submit" class="flex h-11 items-center bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%= login ? tl.save : tl.create %></button>
+        <a href="<%= url(access_base) %>" class="text-sm text-black/60 hover:text-black"><%= ta.form.cancel %></a>
+    </div>
+</form>
+
+<% if (login) { %>
+<form method="post" action="<%= url(access_base + '/notendur/' + login.id + '/eyda') %>" hx-confirm="<%= tl.confirm_delete %>" class="mt-4 max-w-3xl">
+    <button type="submit" class="h-10 bg-white px-4 text-sm font-medium transition-colors duration-200 hover:bg-red-50 hover:text-red-800"><%= tl.delete %></button>
+</form>
+<% } %>
+
+<%- include('../partials/bottom') %>

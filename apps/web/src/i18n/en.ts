@@ -3,6 +3,9 @@ import { billing_text } from "./portal-billing";
 import { api_text } from "./portal-api";
 import { status_text } from "./portal-status";
 import { certs_text } from "./portal-certs";
+import { access_text } from "./portal-access";
+import { links_text } from "./links";
+import { secrets_text, uploads_text } from "./portal-links";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
 
@@ -366,6 +369,7 @@ export const en: Dictionary = {
         password: "Password",
         login_password: "Log in with account number and password",
     },
+    links: links_text.en,
     payment: {
         html_title: "Payment",
         pay_to: "Payment to",
@@ -672,8 +676,11 @@ export const en: Dictionary = {
         api_keys: api_text.en,
         status: status_text.en,
         cert_tool: certs_text.en,
+        access: access_text.en,
+        uploads: uploads_text.en,
+        secrets: secrets_text.en,
         tools: {
-            nav: { webhooks: "Webhooks", certs: "Certificates" },
+            nav: { webhooks: "Webhooks", certs: "Certificates", uploads: "Uploads", secrets: "Secrets" },
         },
         webhooks: {
             title: "Webhooks",

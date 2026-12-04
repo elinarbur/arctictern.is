@@ -48,3 +48,10 @@ export const with_locale = (locale: Locale) => (req: Request, res: Response, nex
 
     next();
 };
+
+/** For routers mounted below the locale (e.g. at "/senda"): the page's path without the locale, for links and hreflang. */
+export const set_page_path = (res: Response, page_path: string) => {
+    const locale = res.locals.lang as Locale;
+    res.locals.page_path = page_path;
+    res.locals.alternates = LOCALES.map((l) => ({ locale: l, ...LOCALE_INFO[l], href: localize_path(page_path, l), current: l === locale }));
+};

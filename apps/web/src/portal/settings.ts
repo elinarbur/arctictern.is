@@ -1,6 +1,7 @@
 import * as payday from "@/src/billing/payday";
 import { CURRENCY_EXPONENT, type Currency } from "@/src/payments/types";
 import { contract_config, create_jwt, DEFAULT_API_BASE, VERIFONE_ENVIRONMENTS } from "@/src/payments/verifone";
+import { access_router } from "@/src/portal/access";
 import { api_keys_router } from "@/src/portal/api-keys";
 import { settings_page } from "@/src/portal/settings-nav";
 import { h, list, optional, text } from "@/src/portal/forms";
@@ -415,5 +416,6 @@ router.post(
 );
 
 router.use("/api", api_keys_router);
+router.use("/adgangur", access_router);
 
 export const settings_component = router;

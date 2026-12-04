@@ -1,5 +1,5 @@
 import { deploy_env } from "@/src/portal/auth/deploy-env";
-import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "crypto";
 
 /**
  * Encryption for secrets kept in the database (Payday client secret, Verifone API keys): AES-256-GCM with
@@ -67,3 +67,7 @@ export const decrypt = (stored: string, purpose: string) => {
 
 /** "••••a1b2": enough to recognise a saved secret without showing it. */
 export const hint = (plain: string | null) => (plain ? `••••${plain.slice(-4)}` : null);
+
+/** HMAC-SHA256 under a key derived from SETTINGS_ENCRYPTION_KEY for `purpose` (e.g. signing cookies), base64url. */
+export const sign = (data: string, purpose: string) =>
+    createHmac("sha256", createHmac("sha256", key()).update(`sign:${purpose}`).digest()).update(data).digest("base64url");

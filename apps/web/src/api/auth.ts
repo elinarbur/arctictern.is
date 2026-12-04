@@ -1,6 +1,7 @@
 import { decodeCert, issuedBy, parseAttributeCertificate, readTlv, verifyAttributeCertificate, verifySignedData, x509, type SignerId } from "@arctictern/x509";
 import { api_audience, sha256_hex } from "@/src/api/issue";
 import { authority_by_key_id, find_credential, get_authority, is_revoked, mark_used, type CredentialRow } from "@/src/api/store";
+import { first_time } from "@/src/kv";
 import { timingSafeEqual } from "crypto";
 import type { Request } from "express";
 import type { TLSSocket } from "tls";
@@ -125,14 +126,11 @@ const authenticate_mtls = async (der: Uint8Array, now: Date): Promise<AuthResult
 
 // ---- Authorization: x509 … ---------------------------------------------------------------------------
 
-/** Signatures seen in the last 10 minutes: a signed request can't be replayed. */
-const seen = new Map<string, number>();
-const remember_signature = (fingerprint: string, now: number) => {
-    for (const [k, t] of seen) if (t < now - 2 * CLOCK_SKEW_MS) seen.delete(k);
-    if (seen.has(fingerprint)) return false;
-    seen.set(fingerprint, now);
-    return true;
-};
+/**
+ * Signatures seen in the last 10 minutes (twice the clock skew allowed): a signed request can't be replayed. In
+ * Redis, so it holds across instances and restarts (src/kv.ts).
+ */
+const remember_signature = (fingerprint: string) => first_time(`api_sig:${fingerprint}`, 2 * CLOCK_SKEW_MS);
 
 const authenticate_signed = async (der: Uint8Array, req: Request, body: Uint8Array, now: Date): Promise<AuthResult> => {
     const content = canonical_request(req.method, req.originalUrl, req.get("host") ?? "", body);
@@ -152,7 +150,7 @@ const authenticate_signed = async (der: Uint8Array, req: Request, body: Uint8Arr
     const problem = await check_row(row, now);
     if (problem) return fail(problem);
     if (!row!.allow_signed) return fail("signed_not_allowed");
-    if (!remember_signature(sha256_hex(der), now.getTime())) return fail("signature_replayed");
+    if (!(await remember_signature(sha256_hex(der)))) return fail("signature_replayed");
     return { ok: true, principal: principal(row!, "signed") };
 };
 

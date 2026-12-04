@@ -836,3 +836,160 @@ model StatusUpdate {
   @@index([incident_id])
   @@map("status_updates")
 }
+
+// ---- Aðgangsstýring (HTTP basic auth on public routes, Bakvinnsla → Stillingar) ---------------------------
+
+enum AccessRuleAction {
+  /// Let the request through without asking for anything.
+  ALLOW
+  /// Ask for HTTP basic auth; any of the rule's credentials will do.
+  AUTH
+}
+
+/// One rule. Rules are tried in `position` order and the first whose pattern matches the path decides; a path no
+/// rule matches is let through.
+model AccessRule {
+  /// "arule_…"
+  id             String           @id
+  position       Int
+  /// Path pattern: "*" matches anything (including "/"), e.g. "/*", "/*.md", "/skjol/*". See src/access/match.ts.
+  pattern        String
+  action         AccessRuleAction
+  /// AUTH: the access_credentials ids accepted.
+  credential_ids String[]         @default([])
+  /// AUTH: the realm the browser shows (and keys its saved login on).
+  realm          String?
+  enabled        Boolean          @default(true)
+  note           String?
+  created_at     DateTime         @default(now())
+  updated_at     DateTime         @updatedAt
+
+  @@map("access_rules")
+}
+
+/// A username and password that rules can accept; one rule's own, or shared by several.
+model AccessCredential {
+  /// "acred_…"
+  id            String   @id
+  name          String
+  username      String
+  /// "scrypt$<N>$<r>$<p>$<salt>$<hash>" (base64url).
+  password_hash String
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@map("access_credentials")
+}
+
+// ---- Upload links and secret links (Bakvinnsla → Verkfærakassi) ----------------------------------------
+
+/// How what's sent over a link is encrypted (OpenPGP).
+enum LinkEncryption {
+  /// Not (uploads only; TLS in transit, the storage's own encryption at rest).
+  NONE
+  /// To a key made for the link; its private key is kept encrypted (SETTINGS_ENCRYPTION_KEY) and Bakvinnsla decrypts.
+  SERVER_KEY
+  /// To a public key pasted in when the link was made; only its owner can decrypt, Bakvinnsla can't.
+  OWN_KEY
+}
+
+/// A link people upload files to: /senda/<token>, a page to drop files on, or PUT from curl.
+model UploadLink {
+  /// "uplink_…"
+  id              String         @id
+  /// The unguessable part of the URL.
+  token           String         @unique
+  label           String
+  /// Shown to the uploader on the page.
+  message         String?
+  /// Optional; see src/settings/passwords.ts.
+  password_hash   String?
+  expires_at      DateTime?
+  /// How many files it takes (1 = single use); null = no limit.
+  max_files       Int?
+  /// Largest file accepted, bytes; null = no limit.
+  max_file_bytes  BigInt?
+  encryption      LinkEncryption @default(NONE)
+  /// Armored OpenPGP public key (SERVER_KEY, OWN_KEY).
+  public_key      String?
+  /// SERVER_KEY: the armored private key, encrypted with SETTINGS_ENCRYPTION_KEY ("upload_links.private_key").
+  private_key_enc String?
+  /// Closed by hand (expired and used-up links close by themselves).
+  closed_at       DateTime?
+  created_by      String?
+  created_at      DateTime       @default(now())
+  updated_at      DateTime       @updatedAt
+  files           UploadFile[]
+
+  @@map("upload_links")
+}
+
+enum UploadFileState {
+  /// Being received (or abandoned midway; cleaned up after a day).
+  UPLOADING
+  COMPLETE
+}
+
+/// A file uploaded to a link; the bytes are in object storage (S3 / R2) under `storage_key`.
+model UploadFile {
+  /// "upfile_…"
+  id           String          @id
+  link_id      String
+  link         UploadLink      @relation(fields: [link_id], references: [id], onDelete: Cascade)
+  name         String
+  content_type String?
+  size         BigInt          @default(0)
+  /// Whether the stored bytes are an OpenPGP message.
+  encrypted    Boolean         @default(false)
+  state        UploadFileState @default(UPLOADING)
+  storage_key  String
+  /// S3 multipart upload id while UPLOADING in parts.
+  multipart_id String?
+  /// Part size the uploader declared (every part but the last is this size).
+  part_size    Int?
+  uploader_ip  String?
+  created_at   DateTime        @default(now())
+  completed_at DateTime?
+
+  @@index([link_id])
+  @@map("upload_files")
+}
+
+enum SecretDirection {
+  /// We ask someone for a secret: they open the link and send it (encrypted in their browser).
+  REQUEST
+  /// We share a secret: they open the link and see it (decrypted in their browser with the key in the link's #).
+  SHARE
+}
+
+/// A secret link: /leyndarmal/<token>.
+model SecretLink {
+  /// "secret_…"
+  id               String          @id
+  token            String          @unique
+  direction        SecretDirection
+  label            String
+  message          String?
+  password_hash    String?
+  expires_at       DateTime?
+  /// REQUEST: SERVER_KEY or OWN_KEY.
+  encryption       LinkEncryption  @default(SERVER_KEY)
+  public_key       String?
+  private_key_enc  String?
+  /// REQUEST: the OpenPGP message once sent. SHARE: the AES-GCM ciphertext (the key is only in the link).
+  ciphertext       String?
+  /// SHARE: how many times it can be opened before it's destroyed.
+  max_views        Int             @default(1)
+  views            Int             @default(0)
+  failed_passwords Int             @default(0)
+  submitted_at     DateTime?
+  submitted_ip     String?
+  last_viewed_at   DateTime?
+  /// Destroyed: ciphertext wiped (viewed enough times, too many wrong passwords, or by hand).
+  burned_at        DateTime?
+  created_by       String?
+  created_at       DateTime        @default(now())
+  updated_at       DateTime        @updatedAt
+
+  @@map("secret_links")
+}
