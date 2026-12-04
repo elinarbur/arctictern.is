@@ -39,7 +39,7 @@
         "express-rate-limit": "^8.7.4",
         "marked": "18.3.0",
         "multer": "2.5.0",
-        "node-forge": "1.4.3",
+        "node-forge": "1.4.4",
         "openpgp": "^6.3.3",
         "redis": "^5.12.5",
         "tsconfig-paths": "^4.2.0"
