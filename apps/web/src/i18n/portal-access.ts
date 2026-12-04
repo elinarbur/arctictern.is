@@ -46,7 +46,7 @@ const access_is = {
             portal: "Bakvinnsla (eigin innskráning), svo reglurnar loka þig aldrei úti",
             api: "API (eigin auðkenning með skilríkjum)",
             hook: "Vefkrókar (tekið á móti frá öðrum kerfum)",
-            upload: "Upphleðsluhlekkir (eigin lykilorð)",
+            upload: "Hlekkir fyrir gagnasendingar (eigin lykilorð)",
             secret: "Leyndarmálahlekkir (eigin lykilorð)",
             static: "CSS, JavaScript og myndir síðunnar",
             health: "Heilsuathugun (Coolify)",

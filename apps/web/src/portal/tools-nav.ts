@@ -7,7 +7,7 @@ export const tools_page = portal_component(
     [
         { key: "webhooks", path: "/vefkrokar" },
         { key: "certs", path: "/skilriki" },
-        { key: "uploads", path: "/upphledslur" },
+        { key: "uploads", path: "/gagnasendingar" },
         { key: "secrets", path: "/leyndarmal" },
     ],
     (t) => t.portal.tools.nav,

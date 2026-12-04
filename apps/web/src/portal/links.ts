@@ -28,7 +28,7 @@ import { secrets_available } from "@/src/settings/secrets";
 import express, { Request, Response } from "express";
 
 /**
- * Verkfærakassi → Upphleðslur (/bakvinnsla/verkfaeri/upphledslur) and Leyndarmál (/bakvinnsla/verkfaeri/leyndarmal):
+ * Verkfærakassi → Gagnasendingar (/bakvinnsla/verkfaeri/gagnasendingar) and Leyndarmál (/bakvinnsla/verkfaeri/leyndarmal):
  * making upload and secret links, and what came in through them. The public side is src/links/.
  */
 
@@ -58,7 +58,7 @@ const describe_key = async (armored: string | null) => (armored ? await key_info
 
 const uploads = express.Router();
 const uploads_page = tools_page("uploads");
-const uploads_base = (res: Response) => `${res.locals.portal_root}/verkfaeri/upphledslur`;
+const uploads_base = (res: Response) => `${res.locals.portal_root}/verkfaeri/gagnasendingar`;
 
 uploads.use((req, res, next) => {
     res.locals.uploads_base = uploads_base(res);

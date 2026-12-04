@@ -1,4 +1,4 @@
-/** Text for Verkfærakassi → Upphleðslur and Leyndarmál in Bakvinnsla (portal.uploads, portal.secrets in is.ts / en.ts). */
+/** Text for Verkfærakassi → Gagnasendingar and Leyndarmál in Bakvinnsla (portal.uploads, portal.secrets in is.ts / en.ts). */
 
 const common_is = {
     label: "Heiti",
@@ -58,7 +58,7 @@ const common_is = {
 
 const uploads_is = {
     ...common_is,
-    title: "Upphleðslur",
+    title: "Gagnasendingar",
     intro: "Hlekkir sem fólk getur sent skrár á: síða til að draga skrár á, eða beint með curl. Einnota eða fjölnota, með eða án lykilorðs og dulkóðunar.",
     new: "Nýr hlekkur",
     none: "Engir hlekkir enn.",

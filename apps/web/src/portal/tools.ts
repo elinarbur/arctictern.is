@@ -14,7 +14,7 @@ const router = express.Router();
 router.get("/", (req, res) => res.redirect(res.locals.url(`${res.locals.portal_root}/verkfaeri/vefkrokar`)));
 router.use("/vefkrokar", webhooks_router);
 router.use("/skilriki", cert_tool_router);
-router.use("/upphledslur", uploads_router);
+router.use("/gagnasendingar", uploads_router);
 router.use("/leyndarmal", secrets_router);
 
 export const tools_component = router;

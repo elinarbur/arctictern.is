@@ -680,7 +680,7 @@ export const is = {
         uploads: uploads_text.is,
         secrets: secrets_text.is,
         tools: {
-            nav: { webhooks: "Vefkrókar", certs: "Skilríki", uploads: "Upphleðslur", secrets: "Leyndarmál" },
+            nav: { webhooks: "Vefkrókar", certs: "Skilríki", uploads: "Gagnasendingar", secrets: "Leyndarmál" },
         },
         webhooks: {
             title: "Vefkrókar",
