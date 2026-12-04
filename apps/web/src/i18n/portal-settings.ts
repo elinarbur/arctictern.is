@@ -1,7 +1,7 @@
 /** Text for the Settings component of Bakvinnsla (portal.settings in is.ts / en.ts). */
 
 const settings_is = {
-    nav: { payday: "Payday", verifone: "Verifone", api: "API lyklar", access: "Aðgangur" },
+    nav: { payday: "Payday", verifone: "Verifone", api: "API lyklar", access: "Aðgangsstýring" },
     secret_saved: "Vistað",
     secret_keep: "Skildu eftir autt til að halda núverandi",
     updated: "Síðast breytt",

@@ -3,7 +3,7 @@ import { demo_mode } from "@/src/payments/store";
 import { db, is_id, new_id } from "@arctictern/db";
 
 /**
- * Access rules and the logins they accept (Aðgangsstýring, Bakvinnsla → Stillingar → Aðgangur). Postgres via
+ * Access rules and the logins they accept (Bakvinnsla → Stillingar → Aðgangsstýring). Postgres via
  * Prisma, or in memory in demo mode. The gate (src/access/gate.ts) reads them through `active_rules`, cached in
  * memory: dropped on every write here, and re-read at least every RELOAD_MS (for writes from another instance).
  */

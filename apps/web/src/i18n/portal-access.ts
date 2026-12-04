@@ -1,7 +1,7 @@
-/** Text for Bakvinnsla → Stillingar → Aðgangur (portal.access in is.ts / en.ts). */
+/** Text for Bakvinnsla → Stillingar → Aðgangsstýring (portal.access in is.ts / en.ts). */
 
 const access_is = {
-    title: "Aðgangur",
+    title: "Aðgangsstýring",
     intro: "Hvar vefurinn biður um notandanafn og lykilorð (HTTP basic auth). Reglurnar eru prófaðar í röð og sú fyrsta sem passar við slóðina ræður; slóð sem engin regla passar við er opin.",
     rules: "Reglur",
     new_rule: "Ný regla",
@@ -103,7 +103,7 @@ const access_is = {
         pattern_chars: "Hvorki bil, ? né # (bara slóðin, án fyrirspurnar)",
         name: "Gefðu aðganginum heiti",
         username: "Notandanafn má ekki vera tómt, byrja á bili eða innihalda :",
-        password: "Að minnsta kosti 8 stafir",
+        password: "Sláðu inn lykilorð",
     } as Record<string, string>,
 };
 
@@ -210,7 +210,7 @@ const access_en: typeof access_is = {
         pattern_chars: "No spaces, ? or # (just the path, without a query)",
         name: "Give the login a name",
         username: "A username can't be empty, start with a space or contain :",
-        password: "At least 8 characters",
+        password: "Enter a password",
     },
 };
 

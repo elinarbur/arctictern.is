@@ -7,7 +7,7 @@ import type { NextFunction, Request, Response } from "express";
 
 /**
  * Aðgangsstýring: HTTP basic auth on public routes, by rule (src/access/store.ts, managed in Bakvinnsla →
- * Stillingar → Aðgangur). Mounted first in server.ts, so it covers everything the app serves, static files too.
+ * Stillingar → Aðgangsstýring). Mounted first in server.ts, so it covers everything the app serves, static files too.
  *
  * - Rules are tried in order; the first enabled rule whose pattern matches the path decides (src/access/match.ts).
  *   No match: the request goes through.

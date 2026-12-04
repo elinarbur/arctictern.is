@@ -23,7 +23,7 @@ import { generate_password, hash_password } from "@/src/settings/passwords";
 import express, { Request, Response } from "express";
 
 /**
- * Bakvinnsla → Stillingar → Aðgangur (/bakvinnsla/stillingar/adgangur): the access rules for public routes and the
+ * Bakvinnsla → Stillingar → Aðgangsstýring (/bakvinnsla/stillingar/adgangur): the access rules for public routes and the
  * logins they accept. The gate itself is src/access/gate.ts.
  */
 
@@ -131,7 +131,7 @@ const read_rule = async (req: Request, res: Response) => {
     else if (pe) errors.pattern = e[`pattern_${pe}`];
     if (values.new_username || values.new_password) {
         if (!USERNAME.test(values.new_username as string)) errors.new_username = e.username;
-        if ((values.new_password as string).length < 8) errors.new_password = e.password;
+        if (!values.new_password) errors.new_password = e.password;
     }
     return { values, errors };
 };
@@ -234,7 +234,7 @@ const read_login = (req: Request, res: Response, existing: CredentialRow | null)
     if (!values.name) errors.name = e.name;
     if (!USERNAME.test(values.username as string)) errors.username = e.username;
     // Editing: an empty password keeps the current one.
-    if ((!existing || values.password) && (values.password as string).length < 8) errors.password = e.password;
+    if (!existing && !values.password) errors.password = e.password;
     return { values, errors };
 };
 
