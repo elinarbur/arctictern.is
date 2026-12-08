@@ -55,7 +55,7 @@ const verify_is = {
     sealed_at: "Innsiglað",
     seal_name: "Heiti innsiglis",
     person_id: "Kennitala",
-    with_id: (name: string, kt: string) => `${name} (kt. ${kt})`,
+    organization_id: "Kennitala fyrirtækis/stofnunar",
     eidas: {
         signature: "Ekki fullgild rafræn undirskrift samkvæmt eIDAS.",
         seal: "Ekki fullgilt rafrænt innsigli samkvæmt eIDAS.",
@@ -73,6 +73,7 @@ const verify_is = {
     revoked_at: (when: string) => `Afturkölluð ${when}`,
     record: "Skráð hjá Arctic Tern",
     record_match: (ref: string) => `Skjalið er nákvæmlega eins og það var undirritað (tilvísun ${ref}).`,
+    record_match_seal: (ref: string) => `Skjalið er nákvæmlega eins og það var innsiglað (tilvísun ${ref}).`,
     sha256: "SHA-256 fingrafar skjalsins",
     notes: {
         bad: "Skjalinu hefur verið breytt eftir undirritun, eða undirritunin er skemmd.",
@@ -147,7 +148,7 @@ const verify_en: typeof verify_is = {
     sealed_at: "Sealed",
     seal_name: "Seal name",
     person_id: "ID number (kennitala)",
-    with_id: (name: string, kt: string) => `${name} (ID ${kt})`,
+    organization_id: "Organisation ID (kennitala)",
     eidas: {
         signature: "Not a qualified electronic signature under eIDAS.",
         seal: "Not a qualified electronic seal under eIDAS.",
@@ -165,6 +166,7 @@ const verify_en: typeof verify_is = {
     revoked_at: (when: string) => `Revoked ${when}`,
     record: "On record at Arctic Tern",
     record_match: (ref: string) => `The document is exactly as it was signed (reference ${ref}).`,
+    record_match_seal: (ref: string) => `The document is exactly as it was sealed (reference ${ref}).`,
     sha256: "SHA-256 fingerprint of the document",
     notes: {
         bad: "The document was changed after signing, or the signature is damaged.",

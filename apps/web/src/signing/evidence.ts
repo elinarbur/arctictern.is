@@ -28,8 +28,6 @@ export type EvidenceText = {
     labels: Record<string, string>;
     method: string;
     pages: (n: number) => string;
-    /** "Arctic Tern ehf. (kt. 650626-0870)" */
-    with_id: (name: string, kt: string) => string;
     verify: { title: string; text: (url: string) => string };
     /** Small print under the verify panel: what this is not (a qualified signature or seal under eIDAS). */
     disclaimer: string;
@@ -112,7 +110,12 @@ type Fonts = Record<keyof typeof FONT_FILES, PDFFont>;
 const W = 595.28;
 const H = 841.89;
 const M = 56; // side margin
-const LABEL_W = 118;
+const LABEL_W = 126;
+/** The verify panel at the bottom: QR code size, padding, and where it sits. */
+const QR = 56;
+const PAD = 13;
+const PANEL_Y = 38;
+const PANEL_H = QR + 2 * PAD;
 
 const INK = rgb(0.07, 0.07, 0.07);
 const MUTED = rgb(0.42, 0.42, 0.42);
@@ -178,7 +181,7 @@ const draw_waves = (page: PDFPage) => {
             drift: 0.6,
         }),
         LINE_GOLD,
-        0.11,
+        0.055,
     );
     // Bottom: a long sweep from the left edge, rising on the right into the space under the content.
     draw(
@@ -316,13 +319,18 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
         y -= 12.5;
     }
 
-    // ---- Sections
+    // ---- Sections. Laid out twice: once only to measure, then for real, with tighter spacing if the
+    // content would otherwise run into the verify panel (many fields, long names).
+    const NORMAL = { before: 12, after_rule: 19, line: 11, row_gap: 2 };
+    const TIGHT = { before: 9, after_rule: 14, line: 10.4, row_gap: 1.2 };
+    let sp = NORMAL;
+    let dry = true;
     const section = (title: string, rows: Row[]) => {
-        y -= 14;
-        page.drawText(title, { x: M, y, size: 10, font: f.semibold, color: INK });
+        y -= sp.before;
+        if (!dry) page.drawText(title, { x: M, y, size: 10, font: f.semibold, color: INK });
         y -= 6;
-        page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: RULE });
-        y -= 19;
+        if (!dry) page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: RULE });
+        y -= sp.after_rule;
         const value_w = W - 2 * M - LABEL_W;
         for (const r of rows) {
             const font = r.mono ? f.mono : f.regular;
@@ -334,89 +342,113 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
                 while (last && font.widthOfTextAtSize(`${last}…`, size) > value_w) last = last.slice(0, -1);
                 lines[r.max_lines - 1] = `${last.trimEnd()}…`;
             }
-            page.drawText(r.label, { x: M, y, size: 7.9, font: f.regular, color: MUTED });
-            for (const [i, line] of lines.entries()) {
-                page.drawText(line, { x: M + LABEL_W, y: y - i * 11, size, font, color: r.value ? INK : FAINT });
+            if (!dry) {
+                page.drawText(r.label, { x: M, y, size: 7.9, font: f.regular, color: MUTED });
+                for (const [i, line] of lines.entries()) {
+                    page.drawText(line, {
+                        x: M + LABEL_W,
+                        y: y - i * sp.line,
+                        size,
+                        font,
+                        color: r.value ? INK : FAINT,
+                    });
+                }
             }
-            y -= lines.length * 11;
+            y -= lines.length * sp.line;
             if (r.note) {
-                page.drawText(r.note, { x: M + LABEL_W, y: y + 1.5, size: 7, font: f.regular, color: FAINT });
+                if (!dry) page.drawText(r.note, { x: M + LABEL_W, y: y + 1.5, size: 7, font: f.regular, color: FAINT });
                 y -= 9;
             }
-            y -= 3;
+            y -= sp.row_gap;
         }
     };
     const optional = (label: string, value: string | null): Row[] => (value ? [{ label, value }] : []);
 
-    const L = t.labels;
-    const s = input.signer;
-    section(t.sections.document, [
-        { label: L.filename, value: input.document.filename, max_lines: 2 },
-        { label: L.pages, value: t.pages(original_pages) },
-        { label: L.size, value: size_text(input.document.size, locale) },
-        // The uploaded document's hash. The signed file's can't be here: this page is part of what's signed.
-        { label: L.sha256, value: grouped(input.document.sha256), mono: true },
-    ]);
-    /** "Arctic Tern ehf. (kt. 650626-0870)", or just the name or the kennitala. */
-    const org = (o: string | null, kt: string | null) => (o && kt ? t.with_id(o, kt) : (o ?? kt));
-    if (input.kind === "seal") {
-        // The organisation, and the seal's name (the certificate's CN): no person, no email.
-        section(t.sections.signer, [
-            ...optional(L.o, org(s.o, s.organization_id)),
-            ...optional(L.ou, s.ou),
-            ...optional(L.c, s.c),
-            { label: L.seal_name, value: s.cn },
+    const content = () => {
+        const L = t.labels;
+        const s = input.signer;
+        section(t.sections.document, [
+            { label: L.filename, value: input.document.filename, max_lines: 2 },
+            { label: L.pages, value: t.pages(original_pages) },
+            { label: L.size, value: size_text(input.document.size, locale) },
+            // The uploaded document's hash. The signed file's can't be here: this page is part of what's signed.
+            { label: L.sha256, value: grouped(input.document.sha256), mono: true },
         ]);
-    } else {
-        section(t.sections.signer, [
-            { label: L.name, value: s.cn },
-            ...optional(L.person_id, s.person_id),
-            ...optional(L.ou, s.ou),
-            ...optional(L.o, org(s.o, s.organization_id)),
-            ...optional(L.c, s.c),
-            ...optional(L.email, s.email),
+        if (input.kind === "seal") {
+            // The organisation, and the seal's name (the certificate's CN): no person, no email.
+            section(t.sections.signer, [
+                ...optional(L.o, s.o),
+                ...optional(L.organization_id, s.organization_id),
+                ...optional(L.ou, s.ou),
+                ...optional(L.c, s.c),
+                { label: L.seal_name, value: s.cn },
+            ]);
+        } else {
+            section(t.sections.signer, [
+                { label: L.name, value: s.cn },
+                ...optional(L.person_id, s.person_id),
+                ...optional(L.ou, s.ou),
+                ...optional(L.o, s.o),
+                ...optional(L.organization_id, s.organization_id),
+                ...optional(L.c, s.c),
+                ...optional(L.email, s.email),
+            ]);
+        }
+        const c = input.certificate;
+        section(t.sections.certificate, [
+            { label: L.serial, value: grouped(c.serial), mono: true },
+            { label: L.fingerprint, value: grouped(c.fingerprint), mono: true },
+            { label: L.validity, value: `${date(c.not_before)} – ${date(c.not_after)}` },
+            { label: L.key, value: c.key },
         ]);
+        const a = input.authority;
+        section(t.sections.authority, [
+            ...optional(L.ca_name, a.cn),
+            ...optional(L.ou, a.ou),
+            ...optional(L.o, a.o),
+            ...optional(L.organization_id, a.organization_id),
+            ...optional(L.c, a.c),
+            { label: L.key, value: a.key },
+            { label: L.fingerprint, value: grouped(a.fingerprint), mono: true },
+            { label: L.valid_to, value: date(a.not_after) },
+        ]);
+        const e = input.event;
+        section(
+            t.sections.event,
+            input.kind === "seal"
+                ? // A seal says nothing about who pressed the button.
+                  [
+                      { label: L.time, value: date_time(input.signing_time) },
+                      { label: L.reference, value: input.reference, mono: true },
+                  ]
+                : [
+                      { label: L.time, value: date_time(input.signing_time) },
+                      { label: L.by, value: e.by ?? "" },
+                      { label: L.ip, value: e.ip ?? "", mono: true },
+                      { label: L.user_agent, value: e.user_agent ?? "", max_lines: 2 },
+                      { label: L.method, value: t.method },
+                      { label: L.reference, value: input.reference, mono: true },
+                  ],
+        );
+    };
+    // Step from NORMAL towards TIGHT only as far as needed: most pages keep the normal spacing.
+    const top = y;
+    const mix = (k: number) =>
+        Object.fromEntries(
+            Object.entries(NORMAL).map(([key, v]) => [key, v + (TIGHT[key as keyof typeof TIGHT] - v) * k]),
+        ) as typeof NORMAL;
+    for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+        sp = mix(k);
+        y = top;
+        content();
+        if (y >= PANEL_Y + PANEL_H + 12) break;
     }
-    const c = input.certificate;
-    section(t.sections.certificate, [
-        { label: L.serial, value: grouped(c.serial), mono: true },
-        { label: L.fingerprint, value: grouped(c.fingerprint), mono: true },
-        { label: L.validity, value: `${date(c.not_before)} – ${date(c.not_after)}` },
-        { label: L.key, value: c.key },
-    ]);
-    const a = input.authority;
-    section(t.sections.authority, [
-        ...optional(L.ca_name, a.cn),
-        ...optional(L.ou, a.ou),
-        ...optional(L.o, org(a.o, a.organization_id)),
-        ...optional(L.c, a.c),
-        { label: L.key, value: a.key },
-        { label: L.fingerprint, value: grouped(a.fingerprint), mono: true },
-        { label: L.valid_to, value: date(a.not_after) },
-    ]);
-    const e = input.event;
-    section(
-        t.sections.event,
-        input.kind === "seal"
-            ? // A seal says nothing about who pressed the button.
-              [
-                  { label: L.time, value: date_time(input.signing_time) },
-                  { label: L.reference, value: input.reference, mono: true },
-              ]
-            : [
-                  { label: L.time, value: date_time(input.signing_time) },
-                  { label: L.by, value: e.by ?? "" },
-                  { label: L.ip, value: e.ip ?? "", mono: true },
-                  { label: L.user_agent, value: e.user_agent ?? "", max_lines: 2 },
-                  { label: L.method, value: t.method },
-                  { label: L.reference, value: input.reference, mono: true },
-              ],
-    );
+    y = top;
+    dry = false;
+    content();
 
     // ---- Verify panel: a QR code to the verification page, like the card payment box on Icelandic invoices
-    const QR = 56;
-    const PAD = 13;
-    const panel = { x: M - PAD, y: 42, width: W - 2 * M + 2 * PAD, height: QR + 2 * PAD };
+    const panel = { x: M - PAD, y: PANEL_Y, width: W - 2 * M + 2 * PAD, height: PANEL_H };
     page.drawRectangle({ ...panel, color: PANEL });
     const qr = QRCode.create(VERIFY_URL, { errorCorrectionLevel: "M" });
     const n = qr.modules.size;

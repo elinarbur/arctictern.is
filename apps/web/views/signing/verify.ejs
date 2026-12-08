@@ -45,7 +45,6 @@
                             const vs = verdict_style[result.verdict];
                             const seal = result.kind === 'seal';
                             const vt = (k) => (seal && tv.verdict_seal[k]) || tv.verdict[k];
-                            const with_id = (name, kt) => name && kt ? tv.with_id(name, kt) : (name || kt);
                         %>
                         <h2 class="text-xl font-semibold"><%= tv.result_title %></h2>
 
@@ -63,23 +62,26 @@
                             <p class="mb-4 text-sm text-black/50"><%= tv.signature_n(i + 1, result.signatures.length) %></p>
                             <% } %>
                             <dl class="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-                                <% if (seal && s.signer) { %>
+                                <%
+                                    // Who: the name (or, for a seal, the organisation) big, then each detail as its own field.
+                                    const field = (label, value, mono) => value ? `<div><dt class="text-sm text-black/60">${label}</dt><dd class="mt-0.5 ${mono ? 'tabular-nums' : ''}">${value}</dd></div>` : '';
+                                    const esc = (v) => v == null ? v : String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+                                %>
                                 <div class="sm:col-span-2">
-                                    <dt class="text-sm text-black/60"><%= tv.sealed_by %></dt>
-                                    <dd class="mt-0.5 text-lg font-semibold"><%= with_id(s.signer.o, s.signer.organization_id) ?? s.signer.cn %></dd>
-                                    <dd class="text-black/70"><%= [s.signer.ou, s.signer.cn ? `${tv.seal_name}: ${s.signer.cn}` : null].filter(Boolean).join(' · ') %></dd>
+                                    <dt class="text-sm text-black/60"><%= seal ? tv.sealed_by : tv.signer %></dt>
+                                    <dd class="mt-0.5 text-lg font-semibold"><%= (seal ? (s.signer?.o ?? s.signer?.cn) : s.signer?.cn) ?? tv.cert_unknown %></dd>
                                 </div>
+                                <% if (s.signer) { %>
+                                <% if (seal) { %>
+                                <%- field(tv.organization_id, esc(s.signer.organization_id), true) %>
+                                <%- field(tv.ou, esc(s.signer.ou)) %>
+                                <%- field(tv.seal_name, esc(s.signer.cn)) %>
                                 <% } else { %>
-                                <div class="sm:col-span-2">
-                                    <dt class="text-sm text-black/60"><%= tv.signer %></dt>
-                                    <dd class="mt-0.5 text-lg font-semibold"><%= s.signer?.cn ?? tv.cert_unknown %></dd>
-                                    <% if (s.signer?.person_id) { %>
-                                    <dd class="text-black/70"><%= tv.person_id %> <%= s.signer.person_id %></dd>
-                                    <% } %>
-                                    <% if (s.signer && (s.signer.ou || s.signer.o)) { %>
-                                    <dd class="text-black/70"><%= [s.signer.ou, with_id(s.signer.o, s.signer.organization_id)].filter(Boolean).join(' · ') %></dd>
-                                    <% } %>
-                                </div>
+                                <%- field(tv.person_id, esc(s.signer.person_id), true) %>
+                                <%- field(tv.ou, esc(s.signer.ou)) %>
+                                <%- field(tv.o, esc(s.signer.o)) %>
+                                <%- field(tv.organization_id, esc(s.signer.organization_id), true) %>
+                                <% } %>
                                 <% } %>
                                 <div>
                                     <dt class="text-sm text-black/60"><%= seal ? tv.sealed_at : tv.signed_at %></dt>
@@ -114,7 +116,7 @@
                             <% if (result.reference) { %>
                             <div>
                                 <dt class="text-sm text-black/60"><%= tv.record %></dt>
-                                <dd class="mt-0.5"><%= tv.record_match(result.reference) %></dd>
+                                <dd class="mt-0.5"><%= (seal ? tv.record_match_seal : tv.record_match)(result.reference) %></dd>
                             </div>
                             <% } %>
                             <% if (result.sha256) { %>

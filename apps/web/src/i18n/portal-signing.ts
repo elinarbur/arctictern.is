@@ -95,6 +95,7 @@ const signing_is = {
                 sha256: "SHA-256 fingrafar",
                 name: "Nafn",
                 person_id: "Kennitala",
+                organization_id: "Kennitala fyrirtækis/stofnunar",
                 ou: "Eining/Deild",
                 o: "Fyrirtæki/Stofnun",
                 c: "Land",
@@ -115,7 +116,6 @@ const signing_is = {
             } as Record<string, string>,
             method: "Bakvinnsla Arctic Tern",
             pages: (n: number) => (n % 10 === 1 && n % 100 !== 11 ? `${n} síða` : `${n} síður`) + " auk þessarar",
-            with_id: (name: string, kt: string) => `${name} (kt. ${kt})`,
             verify: {
                 title: "Staðfestu undirritunina",
                 text: (url: string) => `Skannaðu kóðann eða opnaðu ${url} og sendu inn skjalið`,
@@ -142,6 +142,7 @@ const signing_is = {
                 sha256: "SHA-256 fingrafar",
                 name: "Nafn",
                 person_id: "Kennitala",
+                organization_id: "Kennitala fyrirtækis/stofnunar",
                 ou: "Eining/Deild",
                 o: "Fyrirtæki/Stofnun",
                 c: "Land",
@@ -162,7 +163,6 @@ const signing_is = {
             } as Record<string, string>,
             method: "Bakvinnsla Arctic Tern",
             pages: (n: number) => (n % 10 === 1 && n % 100 !== 11 ? `${n} síða` : `${n} síður`) + " auk þessarar",
-            with_id: (name: string, kt: string) => `${name} (kt. ${kt})`,
             verify: {
                 title: "Staðfestu innsiglið",
                 text: (url: string) => `Skannaðu kóðann eða opnaðu ${url} og sendu inn skjalið`,
@@ -332,6 +332,7 @@ const signing_en: typeof signing_is = {
                 sha256: "SHA-256 fingerprint",
                 name: "Name",
                 person_id: "ID number (kennitala)",
+                organization_id: "Organisation ID (kennitala)",
                 ou: "Unit/Department",
                 o: "Organisation",
                 c: "Country",
@@ -352,7 +353,6 @@ const signing_en: typeof signing_is = {
             },
             method: "Arctic Tern Bakvinnsla",
             pages: (n: number) => `${n} ${n === 1 ? "page" : "pages"} plus this one`,
-            with_id: (name: string, kt: string) => `${name} (ID ${kt})`,
             verify: {
                 title: "Verify the signature",
                 text: (url: string) => `Scan the code or open ${url} and upload the document`,
@@ -379,6 +379,7 @@ const signing_en: typeof signing_is = {
                 sha256: "SHA-256 fingerprint",
                 name: "Name",
                 person_id: "ID number (kennitala)",
+                organization_id: "Organisation ID (kennitala)",
                 ou: "Unit/Department",
                 o: "Organisation",
                 c: "Country",
@@ -399,7 +400,6 @@ const signing_en: typeof signing_is = {
             },
             method: "Arctic Tern Bakvinnsla",
             pages: (n: number) => `${n} ${n === 1 ? "page" : "pages"} plus this one`,
-            with_id: (name: string, kt: string) => `${name} (ID ${kt})`,
             verify: {
                 title: "Verify the seal",
                 text: (url: string) => `Scan the code or open ${url} and upload the document`,
