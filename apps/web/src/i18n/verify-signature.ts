@@ -42,8 +42,26 @@ const verify_is = {
         invalid_text:
             "Skjalinu hefur verið breytt eftir undirritun, eða undirritunin er skemmd. Ekki treysta innihaldi þess.",
     },
+    /** For a document sealed in Bakvinnsla (Rafrænt innsigli): the same results, worded for a seal. */
+    verdict_seal: {
+        valid: "Innsiglið er gilt",
+        valid_text: "Skjalið var innsiglað með skilríkjum frá Arctic Tern og hefur ekki verið breytt síðan.",
+        warning: "Innsiglið stenst, með athugasemdum",
+        warning_text: "Sjá athugasemdir við innsiglið hér fyrir neðan.",
+    } as Record<string, string>,
     signature_n: (n: number, of: number) => `Undirritun ${n} af ${of}`,
     signer: "Undirritandi",
+    sealed_by: "Innsiglað af",
+    sealed_at: "Innsiglað",
+    seal_name: "Heiti innsiglis",
+    person_id: "Kennitala",
+    with_id: (name: string, kt: string) => `${name} (kt. ${kt})`,
+    eidas: {
+        signature: "Ekki fullgild rafræn undirskrift samkvæmt eIDAS.",
+        seal: "Ekki fullgilt rafrænt innsigli samkvæmt eIDAS.",
+        qualified:
+            "Skilríkin segjast vera fullgild samkvæmt eIDAS. Það er ekki sannreynt hér gagnvart traustlistum ESB.",
+    },
     ou: "Eining/Deild",
     o: "Fyrirtæki/Stofnun",
     signed_at: "Undirritað",
@@ -117,8 +135,25 @@ const verify_en: typeof verify_is = {
         invalid_text:
             "The document was changed after signing, or the signature is damaged. Don't rely on its contents.",
     },
+    verdict_seal: {
+        valid: "The seal is valid",
+        valid_text: "The document was sealed with a certificate from Arctic Tern and hasn't been changed since.",
+        warning: "The seal checks out, with notes",
+        warning_text: "See the notes on the seal below.",
+    },
     signature_n: (n: number, of: number) => `Signature ${n} of ${of}`,
     signer: "Signer",
+    sealed_by: "Sealed by",
+    sealed_at: "Sealed",
+    seal_name: "Seal name",
+    person_id: "ID number (kennitala)",
+    with_id: (name: string, kt: string) => `${name} (ID ${kt})`,
+    eidas: {
+        signature: "Not a qualified electronic signature under eIDAS.",
+        seal: "Not a qualified electronic seal under eIDAS.",
+        qualified:
+            "The certificate says it's qualified under eIDAS. That isn't checked against the EU trusted lists here.",
+    },
     ou: "Unit/Department",
     o: "Organisation",
     signed_at: "Signed",

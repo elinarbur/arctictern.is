@@ -48,6 +48,18 @@
                 <dt class="text-xs text-black/50"><%= ts.issuer %></dt>
                 <dd class="mt-0.5 break-words"><%= info.issuer %></dd>
             </div>
+            <% if (cert.person_id) { %>
+            <div>
+                <dt class="text-xs text-black/50"><%= ts.person_id %></dt>
+                <dd class="mt-0.5 font-mono text-xs"><%= format_kennitala(cert.person_id) %></dd>
+            </div>
+            <% } %>
+            <% if (cert.organization_id) { %>
+            <div>
+                <dt class="text-xs text-black/50"><%= ts.organization_id %></dt>
+                <dd class="mt-0.5 font-mono text-xs"><%= format_kennitala(cert.organization_id) %></dd>
+            </div>
+            <% } %>
             <% if (cert.email) { %>
             <div>
                 <dt class="text-xs text-black/50"><%= ts.email %></dt>
@@ -144,7 +156,7 @@ openssl cms -verify -binary -inform DER \
                     <tr>
                         <td class="px-6 py-3">
                             <span class="break-all"><%= s.filename %></span>
-                            <p class="text-xs text-black/50"><%= size(s.size) %> · <%= ts.formats[s.format] %><% if (s.evidence_page) { %> · <%= ts.evidence.kicker %><% } %></p>
+                            <p class="text-xs text-black/50"><%= size(s.size) %> · <%= ts.formats[s.format] %><% if (s.evidence_kind) { %> · <%= ts.evidence_kinds[s.evidence_kind] %><% } %></p>
                         </td>
                         <td class="hidden px-3 py-3 font-mono text-xs break-all text-black/60 md:table-cell">
                             <p><span class="font-sans text-black/40"><%= ts.log_original %></span> <%= s.sha256 %></p>

@@ -1,6 +1,15 @@
-import { checked, EMAIL, h, text } from "@/src/portal/forms";
+import { EMAIL, h, text } from "@/src/portal/forms";
 import { tools_page } from "@/src/portal/tools-nav";
 import { secrets_available } from "@/src/settings/secrets";
+import type { EvidenceKind } from "@/src/signing/evidence";
+import {
+    check_kennitala,
+    clean_kennitala,
+    format_kennitala,
+    kennitala_from_identifier,
+    OID_ORGANIZATION_IDENTIFIER,
+    type KennitalaKind,
+} from "@/src/signing/kennitala";
 import {
     build_dn,
     csr_public_key,
@@ -95,6 +104,7 @@ router.use((req, res, next) => {
     res.locals.key_types = SIGNING_KEY_TYPES;
     res.locals.can_store_keys = secrets_available();
     res.locals.cert_status = certificate_status;
+    res.locals.format_kennitala = format_kennitala;
     res.locals.max_upload_mb = MAX_UPLOAD_MB;
     next();
 });
@@ -139,7 +149,7 @@ router.get(
     page,
     h(async (req, res) =>
         render_overview(res, {
-            sign_values: { certificate_id: String(req.query.skilriki ?? ""), format: "pdf", evidence: "1" },
+            sign_values: { certificate_id: String(req.query.skilriki ?? ""), format: "pdf", evidence: "signature" },
         }),
     ),
 );
@@ -165,25 +175,49 @@ const read_subject = (req: Request, res: Response) => {
         c: text(req, "c", 2).toUpperCase(),
         days: text(req, "days", 6),
         key_type: text(req, "key_type", 20),
+        person_id: text(req, "person_id", 12),
+        organization_id: text(req, "organization_id", 12),
     };
     const errors: Errors = {};
     if (!values.cn) errors.cn = e.cn;
+    // Kennitala: well formed, and of the right kind (a person's or an organisation's).
+    const kennitala = (field: "person_id" | "organization_id", kind: KennitalaKind) => {
+        if (!values[field]) return null;
+        const kt = clean_kennitala(values[field]);
+        const got = kt ? check_kennitala(kt) : null;
+        if (!kt || !got) errors[field] = e.kennitala;
+        else if (got !== kind)
+            errors[field] = kind === "person" ? e.kennitala_not_person : e.kennitala_not_organisation;
+        else return kt;
+        return null;
+    };
+    const ids = {
+        person_id: kennitala("person_id", "person"),
+        organization_id: kennitala("organization_id", "organisation"),
+    };
     if (values.c && !/^[A-Z]{2}$/.test(values.c)) errors.c = e.c;
     const days = Number(values.days);
     if (!(Number.isInteger(days) && days >= 1 && days <= 36500)) errors.days = e.days;
     if (!secrets_available()) errors.key_type = e.no_settings_key;
-    return { values, errors, days };
+    return { values, errors, days, ids };
 };
 
 router.post(
     "/vottun",
     page,
     h(async (req, res) => {
-        const { values, errors, days } = read_subject(req, res);
+        const { values, errors, days, ids } = read_subject(req, res);
+        delete errors.person_id; // a CA has no personal kennitala
         if (!is_signing_key_type(values.key_type)) errors.key_type ??= res.locals.t.portal.signing.errors.key_type;
         if (Object.keys(errors).length) return render_authority_form(res, values, errors);
         const a = await new_authority({
-            dn: build_dn({ cn: values.cn, ou: values.ou || null, o: values.o || null, c: values.c || null }),
+            dn: build_dn({
+                cn: values.cn,
+                ou: values.ou || null,
+                o: values.o || null,
+                c: values.c || null,
+                organization_id: ids.organization_id,
+            }),
             days,
             key_type: values.key_type as (typeof SIGNING_KEY_TYPES)[number],
             created_by: who(res),
@@ -204,6 +238,10 @@ const render_authority = async (res: Response, a: SigningAuthorityRow, values?: 
             ou: "",
             o: dn_value(a.name, "O") ?? "",
             c: dn_value(a.name, "C") ?? "",
+            organization_id: format_kennitala(
+                kennitala_from_identifier(dn_value(a.name, OID_ORGANIZATION_IDENTIFIER), "NTRIS-") ?? "",
+            ),
+            person_id: "",
             email: "",
             days: "365",
             key_source: "generate",
@@ -242,7 +280,7 @@ router.post(
         const a = await get_authority(String(req.params.id));
         if (!a) return next();
         const e = res.locals.t.portal.signing.errors;
-        const { values, errors, days } = read_subject(req, res);
+        const { values, errors, days, ids } = read_subject(req, res);
         values.email = text(req, "email", 254);
         values.key_source = text(req, "key_source") === "csr" ? "csr" : "generate";
         values.csr = text(req, "csr", 20_000);
@@ -268,6 +306,8 @@ router.post(
                 o: values.o || null,
                 c: values.c || null,
                 email: values.email || null,
+                person_id: ids.person_id,
+                organization_id: ids.organization_id,
                 days,
                 key,
                 created_by: who(res),
@@ -346,7 +386,7 @@ router.post(
             format,
             reason: text(req, "reason", 200),
             location: text(req, "location", 100),
-            evidence: checked(req, "evidence") ? "1" : "",
+            evidence: (["none", "signature", "seal"] as const).find((k) => k === text(req, "evidence")) ?? "none",
         };
         const errors: Errors = {};
         if (res.locals.upload_error) errors.document = e.upload;
@@ -371,9 +411,10 @@ router.post(
                 new Uint8Array(doc!.buffer),
                 format,
                 { reason: values.reason || null, location: values.location || null },
-                values.evidence
+                values.evidence !== "none"
                     ? {
-                          text: res.locals.t.portal.signing.evidence,
+                          kind: values.evidence as EvidenceKind,
+                          text: res.locals.t.portal.signing.evidence[values.evidence],
                           locale: res.locals.lang === "is" ? "is-IS" : "en-GB",
                           reference,
                           filename,
@@ -405,7 +446,7 @@ router.post(
             signed_by: who(res),
             ip,
             user_agent,
-            evidence_page: signed.evidence_page,
+            evidence_kind: signed.evidence_kind,
         });
 
         const out = {

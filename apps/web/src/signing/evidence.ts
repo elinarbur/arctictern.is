@@ -28,23 +28,45 @@ export type EvidenceText = {
     labels: Record<string, string>;
     method: string;
     pages: (n: number) => string;
+    /** "Arctic Tern ehf. (kt. 650626-0870)" */
+    with_id: (name: string, kt: string) => string;
     verify: { title: string; text: (url: string) => string };
+    /** Small print under the verify panel: what this is not (a qualified signature or seal under eIDAS). */
+    disclaimer: string;
     none: string;
 };
 
+/**
+ * signature: "Staðfesting rafrænnar undirritunar", about a person signing.
+ * seal: "Rafrænt innsigli", about an organisation sealing a document (invoices, quotes, often made automatically):
+ * the same checks, but nothing about a person, so it doesn't read as if someone signed it.
+ */
+export type EvidenceKind = "signature" | "seal";
+
 export type EvidenceInput = {
+    kind: EvidenceKind;
     text: EvidenceText;
     locale: string;
     reference: string;
     signing_time: Date;
     document: { filename: string; size: number; sha256: string };
-    signer: { cn: string; ou: string | null; o: string | null; c: string | null; email: string | null };
+    signer: {
+        cn: string;
+        ou: string | null;
+        o: string | null;
+        c: string | null;
+        email: string | null;
+        /** Kennitala, formatted (010130-2989). */
+        person_id: string | null;
+        organization_id: string | null;
+    };
     certificate: { serial: string; fingerprint: string; not_before: Date; not_after: Date; key: string };
     authority: {
         cn: string | null;
         ou: string | null;
         o: string | null;
         c: string | null;
+        organization_id: string | null;
         key: string;
         fingerprint: string;
         not_after: Date;
@@ -335,13 +357,26 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
         // The uploaded document's hash. The signed file's can't be here: this page is part of what's signed.
         { label: L.sha256, value: grouped(input.document.sha256), mono: true },
     ]);
-    section(t.sections.signer, [
-        { label: L.name, value: s.cn },
-        ...optional(L.ou, s.ou),
-        ...optional(L.o, s.o),
-        ...optional(L.c, s.c),
-        ...optional(L.email, s.email),
-    ]);
+    /** "Arctic Tern ehf. (kt. 650626-0870)", or just the name or the kennitala. */
+    const org = (o: string | null, kt: string | null) => (o && kt ? t.with_id(o, kt) : (o ?? kt));
+    if (input.kind === "seal") {
+        // The organisation, and the seal's name (the certificate's CN): no person, no email.
+        section(t.sections.signer, [
+            ...optional(L.o, org(s.o, s.organization_id)),
+            ...optional(L.ou, s.ou),
+            ...optional(L.c, s.c),
+            { label: L.seal_name, value: s.cn },
+        ]);
+    } else {
+        section(t.sections.signer, [
+            { label: L.name, value: s.cn },
+            ...optional(L.person_id, s.person_id),
+            ...optional(L.ou, s.ou),
+            ...optional(L.o, org(s.o, s.organization_id)),
+            ...optional(L.c, s.c),
+            ...optional(L.email, s.email),
+        ]);
+    }
     const c = input.certificate;
     section(t.sections.certificate, [
         { label: L.serial, value: grouped(c.serial), mono: true },
@@ -353,26 +388,35 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
     section(t.sections.authority, [
         ...optional(L.ca_name, a.cn),
         ...optional(L.ou, a.ou),
-        ...optional(L.o, a.o),
+        ...optional(L.o, org(a.o, a.organization_id)),
         ...optional(L.c, a.c),
         { label: L.key, value: a.key },
         { label: L.fingerprint, value: grouped(a.fingerprint), mono: true },
         { label: L.valid_to, value: date(a.not_after) },
     ]);
     const e = input.event;
-    section(t.sections.event, [
-        { label: L.time, value: date_time(input.signing_time) },
-        { label: L.by, value: e.by ?? "" },
-        { label: L.ip, value: e.ip ?? "", mono: true },
-        { label: L.user_agent, value: e.user_agent ?? "", max_lines: 2 },
-        { label: L.method, value: t.method },
-        { label: L.reference, value: input.reference, mono: true },
-    ]);
+    section(
+        t.sections.event,
+        input.kind === "seal"
+            ? // A seal says nothing about who pressed the button.
+              [
+                  { label: L.time, value: date_time(input.signing_time) },
+                  { label: L.reference, value: input.reference, mono: true },
+              ]
+            : [
+                  { label: L.time, value: date_time(input.signing_time) },
+                  { label: L.by, value: e.by ?? "" },
+                  { label: L.ip, value: e.ip ?? "", mono: true },
+                  { label: L.user_agent, value: e.user_agent ?? "", max_lines: 2 },
+                  { label: L.method, value: t.method },
+                  { label: L.reference, value: input.reference, mono: true },
+              ],
+    );
 
     // ---- Verify panel: a QR code to the verification page, like the card payment box on Icelandic invoices
     const QR = 56;
     const PAD = 13;
-    const panel = { x: M - PAD, y: 32, width: W - 2 * M + 2 * PAD, height: QR + 2 * PAD };
+    const panel = { x: M - PAD, y: 42, width: W - 2 * M + 2 * PAD, height: QR + 2 * PAD };
     page.drawRectangle({ ...panel, color: PANEL });
     const qr = QRCode.create(VERIFY_URL, { errorCorrectionLevel: "M" });
     const n = qr.modules.size;
@@ -432,6 +476,13 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
             );
         }
         vy -= 11;
+    }
+
+    // ---- Small print under the panel, like the fine print on an invoice
+    let dy = panel.y - 12;
+    for (const line of wrap(t.disclaimer, f.regular, 6.8, panel.width)) {
+        page.drawText(line, { x: panel.x, y: dy, size: 6.8, font: f.regular, color: FAINT });
+        dy -= 8.5;
     }
 
     return doc.save({ useObjectStreams: false });

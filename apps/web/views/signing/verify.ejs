@@ -41,14 +41,19 @@
             <section class="w-full max-w-7xl mx-auto px-8 py-16">
                 <div class="grid grid-cols-1 gap-16 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                     <div class="min-w-0">
-                        <% if (result) { const vs = verdict_style[result.verdict]; %>
+                        <% if (result) {
+                            const vs = verdict_style[result.verdict];
+                            const seal = result.kind === 'seal';
+                            const vt = (k) => (seal && tv.verdict_seal[k]) || tv.verdict[k];
+                            const with_id = (name, kt) => name && kt ? tv.with_id(name, kt) : (name || kt);
+                        %>
                         <h2 class="text-xl font-semibold"><%= tv.result_title %></h2>
 
                         <div class="mt-4 flex gap-4 border-l-4 p-5 <%= vs.box %>" role="status">
                             <svg viewBox="0 0 24 24" class="mt-0.5 size-6 shrink-0 <%= vs.icon %>" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="square" aria-hidden="true"><%- icon[result.verdict] %></svg>
                             <div>
-                                <p class="text-lg font-semibold"><%= tv.verdict[result.verdict] %></p>
-                                <p class="mt-1 text-black/70"><%= tv.verdict[result.verdict + '_text'] %></p>
+                                <p class="text-lg font-semibold"><%= vt(result.verdict) %></p>
+                                <p class="mt-1 text-black/70"><%= vt(result.verdict + '_text') %></p>
                             </div>
                         </div>
 
@@ -58,15 +63,26 @@
                             <p class="mb-4 text-sm text-black/50"><%= tv.signature_n(i + 1, result.signatures.length) %></p>
                             <% } %>
                             <dl class="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                                <% if (seal && s.signer) { %>
+                                <div class="sm:col-span-2">
+                                    <dt class="text-sm text-black/60"><%= tv.sealed_by %></dt>
+                                    <dd class="mt-0.5 text-lg font-semibold"><%= with_id(s.signer.o, s.signer.organization_id) ?? s.signer.cn %></dd>
+                                    <dd class="text-black/70"><%= [s.signer.ou, s.signer.cn ? `${tv.seal_name}: ${s.signer.cn}` : null].filter(Boolean).join(' · ') %></dd>
+                                </div>
+                                <% } else { %>
                                 <div class="sm:col-span-2">
                                     <dt class="text-sm text-black/60"><%= tv.signer %></dt>
                                     <dd class="mt-0.5 text-lg font-semibold"><%= s.signer?.cn ?? tv.cert_unknown %></dd>
+                                    <% if (s.signer?.person_id) { %>
+                                    <dd class="text-black/70"><%= tv.person_id %> <%= s.signer.person_id %></dd>
+                                    <% } %>
                                     <% if (s.signer && (s.signer.ou || s.signer.o)) { %>
-                                    <dd class="text-black/70"><%= [s.signer.ou, s.signer.o].filter(Boolean).join(' · ') %></dd>
+                                    <dd class="text-black/70"><%= [s.signer.ou, with_id(s.signer.o, s.signer.organization_id)].filter(Boolean).join(' · ') %></dd>
                                     <% } %>
                                 </div>
+                                <% } %>
                                 <div>
-                                    <dt class="text-sm text-black/60"><%= tv.signed_at %></dt>
+                                    <dt class="text-sm text-black/60"><%= seal ? tv.sealed_at : tv.signed_at %></dt>
                                     <dd class="mt-0.5"><%= s.signed_at ? fmt_time(s.signed_at) : tv.cert_unknown %></dd>
                                 </div>
                                 <div>
@@ -86,6 +102,10 @@
                                 <li class="flex gap-2 <%= s.valid ? 'text-yellow-900' : 'text-red-800' %>"><span aria-hidden="true">–</span><span><%= n %></span></li>
                                 <% } %>
                             </ul>
+                            <% } %>
+                            <% if (s.signer) { %>
+                            <%# Small print, like on an invoice: what this is not. %>
+                            <p class="mt-5 text-xs text-black/45"><%= s.qualified ? tv.eidas.qualified : tv.eidas[seal ? 'seal' : 'signature'] %></p>
                             <% } %>
                         </div>
                         <% }) %>

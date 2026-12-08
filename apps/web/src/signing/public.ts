@@ -1,11 +1,19 @@
 import { set_page_path } from "@/src/i18n";
 import { rate_limit_store } from "@/src/kv";
 import { ribbon } from "@/src/signing/evidence";
+import {
+    format_kennitala,
+    kennitala_from_identifier,
+    OID_ORGANIZATION_IDENTIFIER,
+    OID_SERIAL_NUMBER,
+} from "@/src/signing/kennitala";
 import { dn_value, is_pdf, verify_document, type SignatureCheck } from "@/src/signing/service";
 import { list_authorities, signature_by_signed_sha256 } from "@/src/signing/store";
 import express, { NextFunction, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import multer from "multer";
+
+const kt = (v: string | null) => (v ? format_kennitala(v) : null);
 
 /**
  * The public verification page, /rafraen-undirritun/stadfesting-skjala (and /en/…). The evidence page's QR code
@@ -94,7 +102,16 @@ const format_time = (d: Date, locale: string) => {
 
 type PublicSignature = {
     valid: boolean;
-    signer: { cn: string | null; ou: string | null; o: string | null } | null;
+    signer: {
+        cn: string | null;
+        ou: string | null;
+        o: string | null;
+        /** Kennitala from the certificate (PNOIS-/NTRIS-), formatted. */
+        person_id: string | null;
+        organization_id: string | null;
+    } | null;
+    /** The certificate claims to be qualified under eIDAS (see SignatureCheck.qualified). */
+    qualified: boolean;
     signed_at: Date | null;
     authority: string | null;
     certificate: "active" | "revoked" | "expired" | null;
@@ -116,8 +133,17 @@ const public_view = (r: SignatureCheck, notes: Record<string, string>, later_cov
     return {
         valid: r.valid,
         signer: subject
-            ? { cn: dn_value(subject, "CN"), ou: dn_value(subject, "OU"), o: dn_value(subject, "O") }
+            ? {
+                  cn: dn_value(subject, "CN"),
+                  ou: dn_value(subject, "OU"),
+                  o: dn_value(subject, "O"),
+                  person_id: kt(kennitala_from_identifier(dn_value(subject, OID_SERIAL_NUMBER), "PNOIS-")),
+                  organization_id: kt(
+                      kennitala_from_identifier(dn_value(subject, OID_ORGANIZATION_IDENTIFIER), "NTRIS-"),
+                  ),
+              }
             : null,
+        qualified: !!r.qualified,
         signed_at: r.signing_time,
         authority: r.authority ? (dn_value(r.authority.name, "CN") ?? r.authority.name) : null,
         certificate: r.ours_status,
@@ -131,6 +157,8 @@ const public_view = (r: SignatureCheck, notes: Record<string, string>, later_cov
 
 type Result = {
     verdict: "valid" | "foreign" | "warning" | "invalid";
+    /** "seal" when the file is one sealed in Bakvinnsla (Rafrænt innsigli): worded for a seal, no person. */
+    kind: "signature" | "seal";
     signatures: PublicSignature[];
     sha256: string | null;
     reference: string | null;
@@ -221,7 +249,13 @@ router.post(
                     ? await signature_by_signed_sha256(report.document_sha256)
                     : null;
             render(res, {
-                result: { verdict, signatures, sha256: report.document_sha256, reference: record?.id ?? null },
+                result: {
+                    verdict,
+                    kind: record?.evidence_kind === "seal" ? "seal" : "signature",
+                    signatures,
+                    sha256: report.document_sha256,
+                    reference: record?.id ?? null,
+                },
             });
         } catch (err) {
             next(err);

@@ -49,6 +49,7 @@ export const is = {
         home: "Heimasíða",
         about: "Um okkur",
         status: "Upplýsingaborð/bilanir",
+        verify_documents: "Staðfesting skjala",
         terms: "Almennir skilmálar",
         privacy: "Persónuverndarstefna",
     },

@@ -51,10 +51,18 @@
                     <% } %>
                 </div>
             </fieldset>
-            <label class="flex cursor-pointer gap-3 bg-gray-100 p-4 transition-colors duration-200 hover:bg-gray-200/70 has-[:checked]:bg-yellow-100" data-show-if="format=pdf">
-                <input type="checkbox" name="evidence" value="1" class="mt-0.5 size-4 shrink-0 accent-black" <%= sign_values.evidence ? 'checked' : '' %> />
-                <span><span class="block text-sm font-medium"><%= ts.evidence_page %></span><span class="mt-0.5 block text-xs text-black/60"><%= ts.evidence_hint %></span></span>
-            </label>
+            <fieldset data-show-if="format=pdf">
+                <legend class="<%= label %>"><%= ts.evidence_page %></legend>
+                <div class="grid gap-2 sm:grid-cols-3">
+                    <% for (const k of ['signature', 'seal', 'none']) { %>
+                    <label class="flex cursor-pointer gap-3 bg-gray-100 p-3 transition-colors duration-200 hover:bg-gray-200/70 has-[:checked]:bg-yellow-100">
+                        <input type="radio" name="evidence" value="<%= k %>" class="mt-0.5 size-4 shrink-0 accent-black" <%= (sign_values.evidence || 'signature') === k ? 'checked' : '' %> />
+                        <span><span class="block text-sm font-medium"><%= ts.evidence_kinds[k] %></span><span class="mt-0.5 block text-xs text-black/60"><%= ts.evidence_kind_hints[k] %></span></span>
+                    </label>
+                    <% } %>
+                </div>
+                <p class="mt-1.5 text-xs text-black/50"><%= ts.evidence_skipped %></p>
+            </fieldset>
             <div class="grid gap-5 sm:grid-cols-2" data-show-if="format=pdf">
                 <div>
                     <label for="reason" class="<%= label %>"><%= ts.reason %></label>
@@ -203,7 +211,7 @@
             <tbody class="align-top">
                 <% for (const s of signatures) { %>
                 <tr>
-                    <td class="px-6 py-3"><span class="break-all"><%= s.filename %></span><p class="text-xs text-black/50"><%= size(s.size) %> · <%= ts.formats[s.format] %><% if (s.evidence_page) { %> · <%= ts.evidence.kicker %><% } %></p></td>
+                    <td class="px-6 py-3"><span class="break-all"><%= s.filename %></span><p class="text-xs text-black/50"><%= size(s.size) %> · <%= ts.formats[s.format] %><% if (s.evidence_kind) { %> · <%= ts.evidence_kinds[s.evidence_kind] %><% } %></p></td>
                     <td class="px-3 py-3"><% if (s.cert) { %><a class="underline" href="<%= url(signing_base + '/skilriki/' + s.cert.id) %>"><%= s.cert.common_name %></a><% } %></td>
                     <td class="hidden px-3 py-3 font-mono text-xs text-black/60 md:table-cell"><p title="<%= s.sha256 %>"><span class="font-sans text-black/40"><%= ts.log_original %></span> <%= s.sha256.slice(0, 16) %>…</p><% if (s.signed_sha256) { %><p title="<%= s.signed_sha256 %>"><span class="font-sans text-black/40"><%= ts.log_signed %></span> <%= s.signed_sha256.slice(0, 16) %>…</p><% } %></td>
                     <td class="px-6 py-3 whitespace-nowrap text-black/60"><%= datetime(s.signed_at) %><% if (s.signed_by) { %><p class="text-xs text-black/50"><%= s.signed_by %></p><% } %><% if (s.ip) { %><p class="font-mono text-xs text-black/50"><%= s.ip %></p><% } %></td>

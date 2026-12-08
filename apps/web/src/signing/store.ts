@@ -32,6 +32,8 @@ export type SigningCertificateRow = {
     organization: string | null;
     organizational_unit: string | null;
     email: string | null;
+    person_id: string | null;
+    organization_id: string | null;
     certificate: string;
     private_key: string | null;
     key_type: string | null;
@@ -57,7 +59,8 @@ export type DocumentSignatureRow = {
     signed_by: string | null;
     ip: string | null;
     user_agent: string | null;
-    evidence_page: boolean;
+    /** "signature", "seal" or null (see EvidenceKind). */
+    evidence_kind: string | null;
 };
 
 export type CertificateStatus = "active" | "revoked" | "expired";

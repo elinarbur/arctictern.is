@@ -1,4 +1,4 @@
-<%# CN / OU / O / C / (email) / days, for the CA and certificate forms. include('subject-fields', { values, errors, ca }) %>
+<%# CN / OU / O / kennitala / C / (email) / days, for the CA and certificate forms. include('subject-fields', { values, errors, ca }) %>
 <%
     const ts = t.portal.signing;
     const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
@@ -27,6 +27,20 @@
     <div>
         <label for="o" class="<%= label %>"><%= ts.o %></label>
         <input id="o" name="o" value="<%= v('o') %>" maxlength="64" class="<%= input %>" />
+    </div>
+</div>
+<div class="grid gap-5 sm:grid-cols-2">
+    <% if (!ca) { %>
+    <div>
+        <label for="person_id" class="<%= label %>"><%= ts.person_id %></label>
+        <input id="person_id" name="person_id" inputmode="numeric" value="<%= v('person_id') %>" maxlength="11" class="<%= input %>" aria-invalid="<%= !!errors.person_id %>" />
+        <%- msg('person_id', ts.person_id_hint) %>
+    </div>
+    <% } %>
+    <div>
+        <label for="organization_id" class="<%= label %>"><%= ts.organization_id %></label>
+        <input id="organization_id" name="organization_id" inputmode="numeric" value="<%= v('organization_id') %>" maxlength="11" placeholder="650626-0870" class="<%= input %>" aria-invalid="<%= !!errors.organization_id %>" />
+        <%- msg('organization_id', ts.organization_id_hint) %>
     </div>
 </div>
 <div class="grid gap-5 sm:grid-cols-<%= ca ? 2 : 3 %>">

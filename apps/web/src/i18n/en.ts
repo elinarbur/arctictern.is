@@ -50,6 +50,7 @@ export const en: Dictionary = {
         home: "Home",
         about: "About us",
         status: "Service status",
+        verify_documents: "Document verification",
         terms: "Terms and conditions",
         privacy: "Privacy policy",
     },

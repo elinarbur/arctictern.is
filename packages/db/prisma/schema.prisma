@@ -1031,6 +1031,10 @@ model SigningCertificate {
   organization        String?
   organizational_unit String?
   email               String?
+  /// The signer's kennitala, in the subject as serialNumber "PNOIS-<kt>" (ETSI EN 319 412-1, 5.1.3).
+  person_id           String?
+  /// The organisation's kennitala, in the subject as organizationIdentifier "NTRIS-<kt>" (ETSI EN 319 412-1, 5.1.4).
+  organization_id     String?
   /// The certificate, PEM.
   certificate         String
   /// PKCS#8 private key, encrypted. Null when issued from a CSR (the key never came here) or taken offline.
@@ -1073,8 +1077,9 @@ model DocumentSignature {
   /// Where the signing was done from (the staff member's address and browser).
   ip             String?
   user_agent     String?
-  /// An evidence page was added to the end of the PDF before signing.
-  evidence_page  Boolean            @default(false)
+  /// The evidence page added to the end of the PDF before signing: "signature" (Staðfesting rafrænnar
+  /// undirritunar), "seal" (Rafrænt innsigli), or null for none.
+  evidence_kind  String?
 
   @@index([certificate_id])
   @@map("document_signatures")

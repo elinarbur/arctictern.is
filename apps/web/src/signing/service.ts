@@ -1,5 +1,11 @@
 import { decrypt, encrypt } from "@/src/settings/secrets";
-import { add_evidence_page, type EvidenceText } from "@/src/signing/evidence";
+import { add_evidence_page, type EvidenceKind, type EvidenceText } from "@/src/signing/evidence";
+import {
+    format_kennitala,
+    kennitala_from_identifier,
+    OID_ORGANIZATION_IDENTIFIER,
+    OID_SERIAL_NUMBER,
+} from "@/src/signing/kennitala";
 import {
     CA_KEY_PURPOSE,
     CERT_KEY_PURPOSE,
@@ -58,12 +64,21 @@ const sha256_hex = (b: Uint8Array | ArrayBuffer) =>
         .update(Buffer.from(b as ArrayBuffer))
         .digest("hex");
 
-/** "CN=x, OU=y, O=z, C=IS" from the parts that are set. */
-export const build_dn = (p: { cn: string; ou?: string | null; o?: string | null; c?: string | null }) =>
+/** "CN=x, serialNumber=PNOIS-kt, OU=y, O=z, organizationIdentifier=NTRIS-kt, C=IS" from the parts that are set. */
+export const build_dn = (p: {
+    cn: string;
+    ou?: string | null;
+    o?: string | null;
+    c?: string | null;
+    person_id?: string | null;
+    organization_id?: string | null;
+}) =>
     [
         `CN=${dnEscape(p.cn)}`,
+        p.person_id ? `${OID_SERIAL_NUMBER}=PNOIS-${p.person_id}` : null,
         p.ou ? `OU=${dnEscape(p.ou)}` : null,
         p.o ? `O=${dnEscape(p.o)}` : null,
+        p.organization_id ? `${OID_ORGANIZATION_IDENTIFIER}=NTRIS-${p.organization_id}` : null,
         p.c ? `C=${dnEscape(p.c)}` : null,
     ]
         .filter(Boolean)
@@ -100,6 +115,9 @@ export type IssueInput = {
     o: string | null;
     c: string | null;
     email: string | null;
+    /** Kennitala, 10 digits: the signer's (PNOIS-) and the organisation's (NTRIS-). */
+    person_id: string | null;
+    organization_id: string | null;
     days: number;
     /** A key is made here (and kept encrypted), or the public key comes from a CSR (and the key stays with its owner). */
     key: { type: SigningKeyType } | { csr: x509.PublicKey };
@@ -119,7 +137,14 @@ export const issue_certificate = async (
     input: IssueInput,
 ): Promise<SigningCertificateRow> => {
     const issuer = await authority_signer(authority);
-    const subject = build_dn({ cn: input.cn, ou: input.ou, o: input.o, c: input.c });
+    const subject = build_dn({
+        cn: input.cn,
+        ou: input.ou,
+        o: input.o,
+        c: input.c,
+        person_id: input.person_id,
+        organization_id: input.organization_id,
+    });
 
     let publicKey: x509.PublicKey | CryptoKey;
     let key_pem: string | null = null;
@@ -147,6 +172,8 @@ export const issue_certificate = async (
         organization: input.o,
         organizational_unit: input.ou,
         email: input.email,
+        person_id: input.person_id,
+        organization_id: input.organization_id,
         certificate: cert.toString("pem"),
         private_key: key_pem ? encrypt(key_pem, CERT_KEY_PURPOSE) : null,
         key_type,
@@ -233,6 +260,7 @@ const add_placeholder = async (
 
 /** What the evidence page needs from the request; the rest comes from the certificate and CA. */
 export type EvidenceRequest = {
+    kind: EvidenceKind;
     text: EvidenceText;
     locale: string;
     /** The signature log id, printed on the page. */
@@ -276,7 +304,7 @@ export const sign_document = async (
         });
     const sha256 = sha256_hex(content);
 
-    if (format !== "pdf") return { output: await cms(content, format === "detached"), sha256, evidence_page: false };
+    if (format !== "pdf") return { output: await cms(content, format === "detached"), sha256, evidence_kind: null };
 
     if (!is_pdf(content)) throw new PdfUnsupportedError("not a PDF");
     // The same time goes in the signature dictionary (/M), the CMS signingTime and the evidence page.
@@ -284,11 +312,13 @@ export const sign_document = async (
 
     // Only on a PDF that isn't signed yet: adding a page rewrites the file, which would break earlier signatures.
     let pdf = Buffer.from(content);
-    const evidence_page = !!evidence && pdf_signatures(pdf).length === 0;
-    if (evidence && evidence_page) {
+    const evidence_kind = evidence && pdf_signatures(pdf).length === 0 ? evidence.kind : null;
+    if (evidence && evidence_kind) {
+        const ca_org_id = kennitala_from_identifier(dn_value(ca_cert.subject, OID_ORGANIZATION_IDENTIFIER), "NTRIS-");
         try {
             pdf = Buffer.from(
                 await add_evidence_page(pdf, {
+                    kind: evidence.kind,
                     text: evidence.text,
                     locale: evidence.locale,
                     reference: evidence.reference,
@@ -300,6 +330,8 @@ export const sign_document = async (
                         o: cert.organization,
                         c: dn_value(cert.subject, "C"),
                         email: cert.email,
+                        person_id: cert.person_id ? format_kennitala(cert.person_id) : null,
+                        organization_id: cert.organization_id ? format_kennitala(cert.organization_id) : null,
                     },
                     certificate: {
                         serial: cert.serial,
@@ -313,6 +345,7 @@ export const sign_document = async (
                         ou: dn_value(ca_cert.subject, "OU"),
                         o: dn_value(ca_cert.subject, "O"),
                         c: dn_value(ca_cert.subject, "C"),
+                        organization_id: ca_org_id ? format_kennitala(ca_org_id) : null,
                         key: key_label(ca_cert),
                         fingerprint: sha256_hex(ca_cert.rawData),
                         not_after: ca_cert.notAfter,
@@ -346,7 +379,7 @@ export const sign_document = async (
     } catch (err) {
         throw new PdfUnsupportedError(String((err as Error)?.message ?? err));
     }
-    return { output, sha256, evidence_page };
+    return { output, sha256, evidence_kind };
 };
 
 // ---- Verifying --------------------------------------------------------------------------------------
@@ -392,6 +425,20 @@ export type SignatureCheck = {
     authority: SigningAuthorityRow | null;
     /** PDF only: the signature covers the whole file (false: something was added after it, e.g. another signature). */
     covers_whole_file: boolean | null;
+    /**
+     * The signer certificate says it's an EU qualified certificate (QcCompliance in qcStatements, ETSI EN 319 412-5).
+     * That's the certificate's own claim: not checked against the EU trusted lists here.
+     */
+    qualified: boolean | null;
+};
+
+const OID_QC_STATEMENTS = "1.3.6.1.5.5.7.1.3";
+/** DER of OBJECT IDENTIFIER 0.4.0.1862.1.1 (id-etsi-qcs-QcCompliance). */
+const QC_COMPLIANCE_DER = Buffer.from([0x06, 0x06, 0x04, 0x00, 0x8e, 0x46, 0x01, 0x01]);
+
+export const claims_qualified = (cert: x509.X509Certificate) => {
+    const ext = cert.getExtension(OID_QC_STATEMENTS);
+    return !!ext && Buffer.from(ext.value).includes(QC_COMPLIANCE_DER);
 };
 
 export type VerifyReport =
@@ -440,6 +487,7 @@ const check_cms = async (der: Uint8Array, detached: Uint8Array | null): Promise<
         in_validity_at_signing: signer_cert ? signer_cert.notBefore <= when && when <= signer_cert.notAfter : null,
         authority,
         covers_whole_file: null,
+        qualified: signer_cert ? claims_qualified(signer_cert) : null,
     };
 };
 
@@ -527,4 +575,5 @@ const EMPTY_CHECK: SignatureCheck = {
     in_validity_at_signing: null,
     authority: null,
     covers_whole_file: null,
+    qualified: null,
 };
