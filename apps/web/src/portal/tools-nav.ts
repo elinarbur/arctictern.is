@@ -9,6 +9,7 @@ export const tools_page = portal_component(
         { key: "certs", path: "/skilriki" },
         { key: "uploads", path: "/gagnasendingar" },
         { key: "secrets", path: "/leyndarmal" },
+        { key: "signing", path: "/undirritun" },
     ],
     (t) => t.portal.tools.nav,
 );

@@ -993,3 +993,82 @@ model SecretLink {
 
   @@map("secret_links")
 }
+
+// ---- Document signing (Verkfærakassi → Undirritun) -----------------------------------------------
+
+/// A CA that issues document signing certificates. Self-signed for now; `private_key` is nullable so the key can
+/// later be taken offline (the CA then can't issue here, but its certificates still verify).
+model SigningAuthority {
+  /// "sigca_…" (new_id("signing_authority"), see src/ids.ts)
+  id          String   @id
+  /// Subject DN.
+  name        String
+  /// The CA certificate, PEM.
+  certificate String
+  /// PKCS#8 private key, encrypted with SETTINGS_ENCRYPTION_KEY. Null: the key is held elsewhere (offline).
+  private_key String?
+  key_type    String
+  /// Subject key identifier (hex).
+  key_id      String   @unique
+  not_after   DateTime
+  created_at  DateTime @default(now())
+  created_by  String?
+
+  certificates SigningCertificate[]
+
+  @@map("signing_authorities")
+}
+
+/// A document signing certificate: one per signer (CN), in an OU of the CA's organisation or another organisation.
+model SigningCertificate {
+  /// "sigcert_…" (new_id("signing_certificate"))
+  id                  String           @id
+  authority_id        String
+  authority           SigningAuthority @relation(fields: [authority_id], references: [id], onDelete: Restrict)
+  /// Subject DN, as issued.
+  subject             String
+  common_name         String
+  organization        String?
+  organizational_unit String?
+  email               String?
+  /// The certificate, PEM.
+  certificate         String
+  /// PKCS#8 private key, encrypted. Null when issued from a CSR (the key never came here) or taken offline.
+  private_key         String?
+  key_type            String?
+  /// Hex serial number.
+  serial              String
+  /// SHA-256 of the DER (hex).
+  fingerprint         String           @unique
+  /// Subject key identifier (hex).
+  key_id              String
+  not_before          DateTime
+  not_after           DateTime
+  revoked_at          DateTime?
+  created_at          DateTime         @default(now())
+  created_by          String?
+
+  signatures DocumentSignature[]
+
+  @@index([authority_id])
+  @@map("signing_certificates")
+}
+
+/// A log of documents signed here. The documents themselves are not kept.
+model DocumentSignature {
+  /// "docsig_…" (new_id("document_signature"))
+  id             String             @id
+  certificate_id String
+  certificate    SigningCertificate @relation(fields: [certificate_id], references: [id], onDelete: Cascade)
+  filename       String
+  size           Int
+  /// SHA-256 of the document (hex).
+  sha256         String
+  /// "detached" (.p7s) or "attached" (.p7m).
+  format         String
+  signed_at      DateTime           @default(now())
+  signed_by      String?
+
+  @@index([certificate_id])
+  @@map("document_signatures")
+}

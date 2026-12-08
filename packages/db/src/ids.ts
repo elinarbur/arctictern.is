@@ -74,6 +74,12 @@ export const ID_PREFIXES = {
     upload_file: "upfile",
     /** secret_links: secrets asked for or shared (/leyndarmal/<token>) */
     secret_link: "secret",
+    /** signing_authorities: CAs that issue document signing certificates */
+    signing_authority: "sigca",
+    /** signing_certificates: document signing certificates */
+    signing_certificate: "sigcert",
+    /** document_signatures: log of documents signed in Bakvinnsla */
+    document_signature: "docsig",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;

@@ -103,6 +103,44 @@ export async function issueClientCertificate(opts: {
   });
 }
 
+/** RFC 9336 id-kp-documentSigning. */
+export const EKU_DOCUMENT_SIGNING = "1.3.6.1.5.5.7.3.36";
+
+/**
+ * A document signing certificate for `publicKey`, signed by `issuer`: keyUsage digitalSignature + nonRepudiation,
+ * EKU documentSigning (RFC 9336) and emailProtection (so `openssl cms -verify` and S/MIME tools accept it without
+ * `-purpose any`). An email address, if given, goes in the subjectAltName.
+ */
+export async function issueDocumentSigningCertificate(opts: {
+  issuer: Signer;
+  publicKey: x509.PublicKey | CryptoKey;
+  subject: string;
+  email?: string;
+  days: number;
+  serialHex?: string;
+}): Promise<x509.X509Certificate> {
+  const now = Date.now();
+  const extensions: x509.Extension[] = [
+    new x509.BasicConstraintsExtension(false, undefined, true),
+    new x509.KeyUsagesExtension(x509.KeyUsageFlags.digitalSignature | x509.KeyUsageFlags.nonRepudiation, true),
+    new x509.ExtendedKeyUsageExtension([EKU_DOCUMENT_SIGNING, x509.ExtendedKeyUsage.emailProtection]),
+    await x509.SubjectKeyIdentifierExtension.create(opts.publicKey),
+    await x509.AuthorityKeyIdentifierExtension.create(opts.issuer.cert),
+  ];
+  if (opts.email) extensions.push(new x509.SubjectAlternativeNameExtension([{ type: "email", value: opts.email }]));
+  return x509.X509CertificateGenerator.create({
+    serialNumber: opts.serialHex ?? randomSerialHex(),
+    subject: opts.subject,
+    issuer: opts.issuer.cert.subject,
+    notBefore: whole(now - 60_000),
+    notAfter: whole(Math.min(now + opts.days * DAY, opts.issuer.cert.notAfter.getTime())),
+    publicKey: opts.publicKey,
+    signingKey: opts.issuer.privateKey,
+    signingAlgorithm: algInfoFor(opts.issuer.cert).signAlg,
+    extensions,
+  });
+}
+
 /** Whether `cert` was signed by `issuer` (signature only; dates are the caller's business). */
 export async function issuedBy(cert: x509.X509Certificate, issuer: x509.X509Certificate): Promise<boolean> {
   try {

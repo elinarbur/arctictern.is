@@ -23,6 +23,8 @@ export interface CmsOptions {
   detached?: boolean;
   /** Embed the signer certificate (self-contained, but much bigger). */
   includeCert?: boolean;
+  /** More certificates to embed after the signer's (its CA chain), so verifiers can build the path. */
+  extraCerts?: x509.X509Certificate[];
   /** Sign contentType + messageDigest + signingTime instead of the raw content. */
   signedAttrs?: boolean;
   /** Identify the signer by subject key ID (short) or issuer + serial (classic). */
@@ -108,7 +110,12 @@ export async function createSignedData(opts: CmsOptions): Promise<Buffer> {
       eContentType: id_data,
       eContent: opts.detached ? undefined : new EncapsulatedContent({ single: new OctetString(content) }),
     }),
-    certificates: opts.includeCert ? new CertificateSet([new CertificateChoices({ certificate: certAsn })]) : undefined,
+    certificates: opts.includeCert || opts.extraCerts?.length
+      ? new CertificateSet([
+          ...(opts.includeCert ? [certAsn] : []),
+          ...(opts.extraCerts ?? []).map((c) => AsnConvert.parse(c.rawData, Certificate)),
+        ].map((certificate) => new CertificateChoices({ certificate })))
+      : undefined,
     signerInfos: new SignerInfos([signerInfo]),
   });
 

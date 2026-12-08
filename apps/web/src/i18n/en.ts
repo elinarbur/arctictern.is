@@ -8,6 +8,7 @@ import { links_text } from "./links";
 import { secrets_text, uploads_text } from "./portal-links";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
+import { signing_text } from "./portal-signing";
 
 export const en: Dictionary = {
     meta: {
@@ -679,8 +680,9 @@ export const en: Dictionary = {
         access: access_text.en,
         uploads: uploads_text.en,
         secrets: secrets_text.en,
+        signing: signing_text.en,
         tools: {
-            nav: { webhooks: "Webhooks", certs: "Certificates", uploads: "Uploads", secrets: "Secrets" },
+            nav: { webhooks: "Webhooks", certs: "Certificates", uploads: "Uploads", secrets: "Secrets", signing: "Signing" },
         },
         webhooks: {
             title: "Webhooks",

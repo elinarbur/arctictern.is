@@ -7,6 +7,7 @@ import { links_text } from "./links";
 import { secrets_text, uploads_text } from "./portal-links";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
+import { signing_text } from "./portal-signing";
 
 export const is = {
     meta: {
@@ -679,8 +680,9 @@ export const is = {
         access: access_text.is,
         uploads: uploads_text.is,
         secrets: secrets_text.is,
+        signing: signing_text.is,
         tools: {
-            nav: { webhooks: "Vefkrókar", certs: "Skilríki", uploads: "Gagnasendingar", secrets: "Leyndarmál" },
+            nav: { webhooks: "Vefkrókar", certs: "Skilríki", uploads: "Gagnasendingar", secrets: "Leyndarmál", signing: "Undirritun" },
         },
         webhooks: {
             title: "Vefkrókar",

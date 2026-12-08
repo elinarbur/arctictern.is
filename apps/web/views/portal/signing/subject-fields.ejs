@@ -1,0 +1,73 @@
+<%# CN / OU / O / C / (email) / days, for the CA and certificate forms. include('subject-fields', { values, errors, ca }) %>
+<%
+    const ts = t.portal.signing;
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 placeholder:text-black/30 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const msg = (k, hint) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : (hint ? `<p class="mt-1 text-xs text-black/50">${hint}</p>` : "");
+    const v = (k) => values[k] ?? '';
+%>
+<div>
+    <label for="cn" class="<%= label %>"><%= ts.cn %></label>
+    <input
+        id="cn"
+        name="cn"
+        value="<%= v('cn') %>"
+        maxlength="64"
+        class="<%= input %>"
+        aria-invalid="<%= !!errors.cn %>"
+    />
+    <%- msg('cn', ca ? ts.cn_ca_hint : ts.cn_hint) %>
+</div>
+<div class="grid gap-5 sm:grid-cols-2">
+    <div>
+        <label for="ou" class="<%= label %>"><%= ts.ou %></label>
+        <input id="ou" name="ou" value="<%= v('ou') %>" maxlength="64" class="<%= input %>" />
+        <%- msg('ou', ts.ou_hint) %>
+    </div>
+    <div>
+        <label for="o" class="<%= label %>"><%= ts.o %></label>
+        <input id="o" name="o" value="<%= v('o') %>" maxlength="64" class="<%= input %>" />
+    </div>
+</div>
+<div class="grid gap-5 sm:grid-cols-<%= ca ? 2 : 3 %>">
+    <div>
+        <label for="c" class="<%= label %>"><%= ts.c %></label>
+        <input
+            id="c"
+            name="c"
+            value="<%= v('c') %>"
+            maxlength="2"
+            class="<%= input %> uppercase"
+            aria-invalid="<%= !!errors.c %>"
+        />
+        <%- msg('c', ts.c_hint) %>
+    </div>
+    <% if (!ca) { %>
+    <div>
+        <label for="email" class="<%= label %>"><%= ts.email %></label>
+        <input
+            id="email"
+            name="email"
+            type="email"
+            value="<%= v('email') %>"
+            maxlength="254"
+            class="<%= input %>"
+            aria-invalid="<%= !!errors.email %>"
+        />
+        <%- msg('email', ts.email_hint) %>
+    </div>
+    <% } %>
+    <div>
+        <label for="days" class="<%= label %>"><%= ts.days %></label>
+        <input
+            id="days"
+            name="days"
+            inputmode="numeric"
+            value="<%= v('days') %>"
+            maxlength="6"
+            class="<%= input %>"
+            aria-invalid="<%= !!errors.days %>"
+        />
+        <%- msg('days') %>
+    </div>
+</div>

@@ -1,0 +1,198 @@
+<% const ts = t.portal.signing; %>
+<%- include('../partials/top', { page_title: ts.title }) %>
+<%
+    const input = "block h-11 w-full bg-gray-100 px-3 text-sm transition-colors duration-200 hover:bg-gray-200/70 focus:bg-gray-200 focus:outline-none aria-[invalid=true]:bg-red-50";
+    const label = "mb-1.5 block text-sm text-black/60";
+    const err = (errors, k) => errors[k] ? `<p class="mt-1 text-xs text-red-600">${errors[k]}</p>` : "";
+    const chip = { active: 'bg-green-100 text-green-900', revoked: 'bg-red-100 text-red-900', expired: 'bg-gray-100 text-black/60' };
+    const cn = (dn) => (/CN=((?:\\.|[^,])+)/.exec(dn)?.[1] ?? dn).replace(/\\(.)/g, "$1");
+    const file_input = (name, hint, invalid) => `<label class="flex h-11 cursor-pointer items-center gap-3 bg-gray-100 px-3 text-sm transition-colors duration-200 hover:bg-gray-200/70 has-[:focus-visible]:bg-gray-200 ${invalid ? 'bg-red-50' : ''}">${include('../partials/icon', { name: 'upload', cls: 'size-4 shrink-0 text-black/50' })}<span class="min-w-0 flex-1 truncate text-black/40" data-file-name>${hint}</span><input type="file" name="${name}" class="sr-only" data-file-input /></label>`;
+    const size = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} kB` : `${(n / 1048576).toFixed(1)} MB`;
+%>
+
+<div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0">
+        <h1 class="text-2xl font-semibold"><%= ts.title %></h1>
+        <p class="mt-1 max-w-3xl text-black/60"><%= ts.intro %></p>
+    </div>
+    <a href="<%= url(signing_base + '/vottun/ny') %>" class="flex shrink-0 items-center gap-2 bg-black px-4 py-2.5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %> <%= ts.new_authority %></a>
+</div>
+
+<div class="mt-6 grid max-w-6xl grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
+    <%# ---- Sign ---- %>
+    <section class="bg-white p-6">
+        <h2 class="text-lg font-semibold"><%= ts.sign %></h2>
+        <p class="mt-1 text-sm text-black/60"><%= ts.sign_intro %></p>
+        <% if (!signable.length) { %>
+        <p class="mt-4 text-sm text-black/50"><%= authorities.length ? ts.no_certificates : ts.no_authorities %></p>
+        <% } else { %>
+        <form method="post" action="<%= url(signing_base + '/undirrita') %>" enctype="multipart/form-data" hx-boost="false" class="mt-5 space-y-5" novalidate>
+            <div>
+                <label for="certificate_id" class="<%= label %>"><%= ts.certificate %></label>
+                <select id="certificate_id" name="certificate_id" class="<%= input %>" aria-invalid="<%= !!sign_errors.certificate_id %>">
+                    <% for (const c of signable) { %>
+                    <option value="<%= c.id %>" <%= sign_values.certificate_id === c.id ? 'selected' : '' %>><%= c.common_name %><%= c.organizational_unit ? ' · ' + c.organizational_unit : '' %><%= c.organization ? ' · ' + c.organization : '' %></option>
+                    <% } %>
+                </select>
+                <%- err(sign_errors, 'certificate_id') %>
+            </div>
+            <div>
+                <p class="<%= label %>"><%= ts.document %></p>
+                <%- file_input('document', `${ts.choose_file} · ${max_upload_mb} MB`, sign_errors.document) %>
+                <%- err(sign_errors, 'document') %>
+            </div>
+            <fieldset>
+                <legend class="<%= label %>"><%= ts.format %></legend>
+                <div class="flex flex-wrap gap-2">
+                    <% for (const f of ['detached', 'attached']) { %>
+                    <label class="flex cursor-pointer items-center gap-2 bg-gray-100 px-3 py-2.5 text-sm transition-colors duration-200 hover:bg-gray-200/70 has-[:checked]:bg-yellow-100">
+                        <input type="radio" name="format" value="<%= f %>" class="size-4 accent-black" <%= (sign_values.format || 'detached') === f ? 'checked' : '' %> /> <%= ts.formats[f] %>
+                    </label>
+                    <% } %>
+                </div>
+            </fieldset>
+            <button type="submit" class="flex h-11 items-center gap-2 bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%- include('../partials/icon', { name: 'download', cls: 'size-4' }) %> <%= ts.sign %></button>
+        </form>
+        <% } %>
+        <p class="mt-5 text-xs text-black/50"><%= ts.format_note %></p>
+    </section>
+
+    <%# ---- Verify ---- %>
+    <section class="bg-white p-6">
+        <h2 class="text-lg font-semibold"><%= ts.verify %></h2>
+        <p class="mt-1 text-sm text-black/60"><%= ts.verify_intro %></p>
+        <form method="post" action="<%= url(signing_base + '/stadfesta') %>" enctype="multipart/form-data" hx-boost="false" class="mt-5 space-y-5" novalidate>
+            <div>
+                <p class="<%= label %>"><%= ts.signature_file %></p>
+                <%- file_input('signature', '.p7s / .p7m', verify_errors.signature) %>
+                <%- err(verify_errors, 'signature') %>
+            </div>
+            <div>
+                <p class="<%= label %>"><%= ts.document %></p>
+                <%- file_input('document', ts.choose_file, verify_errors.document) %>
+                <%- err(verify_errors, 'document') %>
+            </div>
+            <button type="submit" class="flex h-11 items-center gap-2 bg-white px-5 text-sm font-medium ring-1 ring-black/15 transition duration-200 hover:bg-gray-200"><%- include('../partials/icon', { name: 'check', cls: 'size-4' }) %> <%= ts.verify %></button>
+        </form>
+
+        <% if (report) { %>
+        <div class="mt-6 p-4 <%= report.valid && !report.revoked_at_signing && report.in_validity_at_signing !== false && report.authority ? 'bg-green-50' : report.valid ? 'bg-yellow-50' : 'bg-red-50' %>">
+            <p class="font-semibold"><%= report.valid ? ts.result_valid : ts.result_invalid %></p>
+            <% if (!report.valid && report.failure) { %><p class="mt-1 text-sm text-red-800"><%= ts.failures[report.failure] ?? report.failure %></p><% } %>
+            <dl class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                <% if (report.signer_subject) { %><div class="sm:col-span-2"><dt class="text-xs text-black/50"><%= ts.signer %></dt><dd class="mt-0.5 break-words"><%= report.signer_subject %></dd></div><% } %>
+                <div><dt class="text-xs text-black/50"><%= ts.signed_at %></dt><dd class="mt-0.5"><%= report.signing_time ? datetime_long(report.signing_time) : '–' %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= ts.result_ca %></dt><dd class="mt-0.5"><% if (report.authority) { %><a class="underline" href="<%= url(signing_base + '/vottun/' + report.authority.id) %>"><%= cn(report.authority.name) %></a><% } else { %><span class="text-red-800"><%= ts.result_unknown_ca %></span><% } %></dd></div>
+                <% if (report.document_sha256) { %><div class="sm:col-span-2"><dt class="text-xs text-black/50"><%= ts.sha256 %></dt><dd class="mt-0.5 font-mono text-xs break-all"><%= report.document_sha256 %></dd></div><% } %>
+            </dl>
+            <ul class="mt-3 space-y-1 text-sm">
+                <% if (report.ours) { %><li><a class="underline" href="<%= url(signing_base + '/skilriki/' + report.ours.id) %>"><%= ts.result_ours %></a> · <%= ts.status[report.ours_status] %></li><% } else if (report.signer_subject) { %><li class="text-black/70"><%= ts.result_not_ours %></li><% } %>
+                <% if (report.revoked_at_signing) { %><li class="text-red-800"><%= ts.result_revoked %></li><% } else if (report.ours?.revoked_at) { %><li class="text-yellow-900"><%= ts.result_revoked_after %> (<%= datetime(report.ours.revoked_at) %>)</li><% } %>
+                <% if (report.in_validity_at_signing === false) { %><li class="text-red-800"><%= ts.result_outside_validity %></li><% } %>
+            </ul>
+            <% if (report.content && typeof extracted_name === 'string') { %>
+            <a href="<%= url(signing_base + '/stadfesta/efni?nafn=' + encodeURIComponent(extracted_name)) %>" hx-boost="false" class="mt-3 inline-flex items-center gap-1.5 text-sm underline"><%- include('../partials/icon', { name: 'download', cls: 'size-4' }) %> <%= ts.result_download_content %></a>
+            <% } %>
+        </div>
+        <% } %>
+    </section>
+</div>
+
+<%# ---- CAs ---- %>
+<section class="mt-4 max-w-6xl bg-white">
+    <h2 class="px-6 pt-5 text-lg font-semibold"><%= ts.authorities %></h2>
+    <% if (!authorities.length) { %>
+    <p class="p-6 pt-2 text-sm text-black/50"><%= ts.no_authorities %></p>
+    <% } else { %>
+    <div class="relative overflow-x-auto pb-3">
+        <table class="w-full text-left text-sm">
+            <thead class="text-xs text-black/50">
+                <tr>
+                    <th class="px-6 pt-3 pb-2 font-medium"><%= ts.subject %></th>
+                    <th class="px-3 pt-3 pb-2 font-medium"><%= ts.key_type %></th>
+                    <th class="px-3 pt-3 pb-2 font-medium"><%= ts.certificates %></th>
+                    <th class="hidden px-6 pt-3 pb-2 font-medium sm:table-cell"><%= ts.valid_to %></th>
+                </tr>
+            </thead>
+            <tbody class="align-top">
+                <% for (const a of authorities) { %>
+                <tr class="relative transition-colors duration-200 hover:bg-yellow-50">
+                    <td class="px-6 py-3"><a href="<%= url(signing_base + '/vottun/' + a.id) %>" class="font-medium after:absolute after:inset-0"><%= cn(a.name) %></a><p class="text-xs text-black/50 break-words"><%= a.name %></p></td>
+                    <td class="px-3 py-3 whitespace-nowrap text-black/60"><%= ts.key_types[a.key_type] ?? a.key_type %></td>
+                    <td class="px-3 py-3 tabular-nums"><%= a.issued %></td>
+                    <td class="hidden px-6 py-3 whitespace-nowrap text-black/60 sm:table-cell"><%= date(a.not_after) %></td>
+                </tr>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+    <% } %>
+</section>
+
+<%# ---- Certificates ---- %>
+<% if (certificates.length) { %>
+<section class="mt-4 max-w-6xl bg-white">
+    <h2 class="px-6 pt-5 text-lg font-semibold"><%= ts.certificates %></h2>
+    <div class="relative overflow-x-auto pb-3">
+        <table class="w-full text-left text-sm">
+            <thead class="text-xs text-black/50">
+                <tr>
+                    <th class="px-6 pt-3 pb-2 font-medium"><%= ts.cn %></th>
+                    <th class="px-3 pt-3 pb-2 font-medium"><%= ts.ou %></th>
+                    <th class="hidden px-3 pt-3 pb-2 font-medium md:table-cell"><%= ts.o %></th>
+                    <th class="hidden px-3 pt-3 pb-2 font-medium md:table-cell"><%= ts.issuer %></th>
+                    <th class="hidden px-6 pt-3 pb-2 font-medium sm:table-cell"><%= ts.valid_to %></th>
+                </tr>
+            </thead>
+            <tbody class="align-top">
+                <% for (const c of certificates) { const st = cert_status(c); %>
+                <tr class="relative transition-colors duration-200 hover:bg-yellow-50 <%= st === 'active' ? '' : 'text-black/50' %>">
+                    <td class="px-6 py-3">
+                        <a href="<%= url(signing_base + '/skilriki/' + c.id) %>" class="font-medium after:absolute after:inset-0"><%= c.common_name %></a>
+                        <span class="mt-1 flex flex-wrap gap-1.5">
+                            <span class="px-1.5 py-0.5 text-[11px] font-medium <%= chip[st] %>"><%= ts.status[st] %></span>
+                            <% if (!c.private_key) { %><span class="bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-black/60"><%= ts.key_elsewhere %></span><% } %>
+                        </span>
+                    </td>
+                    <td class="px-3 py-3"><%= c.organizational_unit ?? '–' %></td>
+                    <td class="hidden px-3 py-3 md:table-cell"><%= c.organization ?? '–' %></td>
+                    <td class="hidden px-3 py-3 text-black/60 md:table-cell"><%= cn(authority_name(c.authority_id)) %></td>
+                    <td class="hidden px-6 py-3 whitespace-nowrap text-black/60 sm:table-cell"><%= date(c.not_after) %></td>
+                </tr>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+</section>
+<% } %>
+
+<%# ---- Log ---- %>
+<% if (signatures.length) { %>
+<section class="mt-4 max-w-6xl bg-white">
+    <h2 class="px-6 pt-5 text-lg font-semibold"><%= ts.log %></h2>
+    <div class="relative overflow-x-auto pb-3">
+        <table class="w-full text-left text-sm">
+            <thead class="text-xs text-black/50">
+                <tr>
+                    <th class="px-6 pt-3 pb-2 font-medium"><%= ts.filename %></th>
+                    <th class="px-3 pt-3 pb-2 font-medium"><%= ts.signer %></th>
+                    <th class="hidden px-3 pt-3 pb-2 font-medium md:table-cell"><%= ts.sha256 %></th>
+                    <th class="px-6 pt-3 pb-2 font-medium"><%= ts.signed_at %></th>
+                </tr>
+            </thead>
+            <tbody class="align-top">
+                <% for (const s of signatures) { %>
+                <tr>
+                    <td class="px-6 py-3"><span class="break-all"><%= s.filename %></span><p class="text-xs text-black/50"><%= size(s.size) %> · <%= ts.formats[s.format] %></p></td>
+                    <td class="px-3 py-3"><% if (s.cert) { %><a class="underline" href="<%= url(signing_base + '/skilriki/' + s.cert.id) %>"><%= s.cert.common_name %></a><% } %></td>
+                    <td class="hidden px-3 py-3 font-mono text-xs text-black/60 md:table-cell" title="<%= s.sha256 %>"><%= s.sha256.slice(0, 16) %>…</td>
+                    <td class="px-6 py-3 whitespace-nowrap text-black/60"><%= datetime(s.signed_at) %><% if (s.signed_by) { %><p class="text-xs text-black/50"><%= s.signed_by %></p><% } %></td>
+                </tr>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+</section>
+<% } %>
+
+<%- include('../partials/bottom') %>
