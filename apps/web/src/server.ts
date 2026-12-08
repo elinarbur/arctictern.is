@@ -4,6 +4,7 @@ import { with_locale } from "@/src/i18n";
 import { checkout_router } from "@/src/payments/checkout";
 import { payment_links } from "@/src/payments/links";
 import { portal_router } from "@/src/portal";
+import { signing_public_router, signing_redirect, VERIFY_PATH } from "@/src/signing/public";
 import { init_portal_auth } from "@/src/portal/auth/mtls";
 import { services_router } from "@/src/routers/services";
 import { user_sites_router } from "@/src/routers/user-sites";
@@ -108,6 +109,9 @@ pages.use(user_sites_router); // /~<user>/... (not linked from nav)
 pages.use("/greida/reikningur/:id", checkout_router(invoice_payments)); // pay an issued invoice by card (before /greida/:id)
 pages.use("/greida/:id", checkout_router(payment_links)); // pay by link (not linked from nav)
 pages.use("/bakvinnsla", portal_router); // staff portal (not linked from nav; mTLS + sign-in, see src/portal/auth/mtls.ts)
+// Rafræn undirritun: the public verification page, and the short address on the evidence page (src/signing/public.ts).
+pages.use(VERIFY_PATH, signing_public_router);
+pages.get("/stadfesta-undirritun", signing_redirect);
 
 pages.get("/", (req: Request, res: Response) => {
     return res.render("content/home");

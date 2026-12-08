@@ -1,0 +1,162 @@
+<%- include('../partials/doc-info') %>
+<%
+    const tv = t.verify_signature;
+    const label = "mb-2 block font-medium";
+    const file_input = "block w-full bg-gray-100 text-sm text-black/60 transition-colors duration-200 hover:bg-gray-200/70 focus:outline-none file:mr-4 file:h-12 file:cursor-pointer file:border-0 file:bg-black file:px-4 file:font-medium file:text-yellow-300 file:transition file:duration-100 hover:file:bg-black/80 aria-[invalid=true]:bg-red-50";
+    const err = (k) => errors[k] ? `<p class="mt-2 text-sm text-red-700" role="alert">${errors[k]}</p>` : "";
+    const verdict_style = {
+        valid: { box: "border-green-600 bg-green-50", icon: "text-green-700" },
+        foreign: { box: "border-yellow-500 bg-yellow-50", icon: "text-yellow-700" },
+        warning: { box: "border-yellow-500 bg-yellow-50", icon: "text-yellow-700" },
+        invalid: { box: "border-red-500 bg-red-50", icon: "text-red-700" },
+    };
+    const icon = {
+        valid: '<path d="m5 12.5 4.5 4.5L19 7.5" />',
+        foreign: '<path d="M12 7.5v6M12 16.5v.5" />',
+        warning: '<path d="M12 7.5v6M12 16.5v.5" />',
+        invalid: '<path d="m7 7 10 10M17 7 7 17" />',
+    };
+    const grouped = (hex) => hex.replace(/(.{8})(?=.)/g, "$1 ");
+%>
+
+<!DOCTYPE html>
+<html lang="<%= lang %>" data-hx-boost="true">
+    <head>
+        <%- include('../partials/head', {
+            html_title: tv.html_title,
+            html_description: tv.html_description
+        }) %>
+        <meta name="robots" content="index, follow" />
+    </head>
+    <body>
+        <main class="flex flex-col">
+            <%- include('../partials/alert', { alert }) %>
+            <!-- prettier-ignore -->
+            <%- include('../partials/header', {
+                title: tv.title,
+                subtitle: tv.subtitle,
+                waves: hero_waves
+            }) %>
+
+            <section class="w-full max-w-7xl mx-auto px-8 py-16">
+                <div class="grid grid-cols-1 gap-16 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                    <div class="min-w-0">
+                        <% if (result) { const vs = verdict_style[result.verdict]; %>
+                        <h2 class="text-xl font-semibold"><%= tv.result_title %></h2>
+
+                        <div class="mt-4 flex gap-4 border-l-4 p-5 <%= vs.box %>" role="status">
+                            <svg viewBox="0 0 24 24" class="mt-0.5 size-6 shrink-0 <%= vs.icon %>" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="square" aria-hidden="true"><%- icon[result.verdict] %></svg>
+                            <div>
+                                <p class="text-lg font-semibold"><%= tv.verdict[result.verdict] %></p>
+                                <p class="mt-1 text-black/70"><%= tv.verdict[result.verdict + '_text'] %></p>
+                            </div>
+                        </div>
+
+                        <% result.signatures.forEach((s, i) => { %>
+                        <div class="mt-4 bg-gray-50 p-6">
+                            <% if (result.signatures.length > 1) { %>
+                            <p class="mb-4 text-sm text-black/50"><%= tv.signature_n(i + 1, result.signatures.length) %></p>
+                            <% } %>
+                            <dl class="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                                <div class="sm:col-span-2">
+                                    <dt class="text-sm text-black/60"><%= tv.signer %></dt>
+                                    <dd class="mt-0.5 text-lg font-semibold"><%= s.signer?.cn ?? tv.cert_unknown %></dd>
+                                    <% if (s.signer && (s.signer.ou || s.signer.o)) { %>
+                                    <dd class="text-black/70"><%= [s.signer.ou, s.signer.o].filter(Boolean).join(' · ') %></dd>
+                                    <% } %>
+                                </div>
+                                <div>
+                                    <dt class="text-sm text-black/60"><%= tv.signed_at %></dt>
+                                    <dd class="mt-0.5"><%= s.signed_at ? fmt_time(s.signed_at) : tv.cert_unknown %></dd>
+                                </div>
+                                <div>
+                                    <dt class="text-sm text-black/60"><%= tv.authority %></dt>
+                                    <dd class="mt-0.5 <%= s.authority ? '' : 'text-red-700' %>"><%= s.authority ?? tv.not_ours %></dd>
+                                </div>
+                                <% if (s.certificate) { %>
+                                <div>
+                                    <dt class="text-sm text-black/60"><%= tv.certificate %></dt>
+                                    <dd class="mt-0.5"><%= s.certificate === 'revoked' && s.revoked_at ? tv.revoked_at(fmt_time(s.revoked_at)) : tv.cert_status[s.certificate] %></dd>
+                                </div>
+                                <% } %>
+                            </dl>
+                            <% if (s.notes.length) { %>
+                            <ul class="mt-5 space-y-1.5 border-t border-black/10 pt-4 text-sm">
+                                <% for (const n of s.notes) { %>
+                                <li class="flex gap-2 <%= s.valid ? 'text-yellow-900' : 'text-red-800' %>"><span aria-hidden="true">–</span><span><%= n %></span></li>
+                                <% } %>
+                            </ul>
+                            <% } %>
+                        </div>
+                        <% }) %>
+
+                        <dl class="mt-6 space-y-4">
+                            <% if (result.reference) { %>
+                            <div>
+                                <dt class="text-sm text-black/60"><%= tv.record %></dt>
+                                <dd class="mt-0.5"><%= tv.record_match(result.reference) %></dd>
+                            </div>
+                            <% } %>
+                            <% if (result.sha256) { %>
+                            <div>
+                                <dt class="text-sm text-black/60"><%= tv.sha256 %></dt>
+                                <dd class="mt-0.5 font-mono text-sm break-all"><%= grouped(result.sha256) %></dd>
+                            </div>
+                            <% } %>
+                        </dl>
+
+                        <a href="<%= url(page_path) %>" class="mt-8 inline-block bg-black px-4 py-3 font-medium text-yellow-300 transition duration-100 hover:bg-black/80"><%= tv.again %></a>
+
+                        <% } else { %>
+                        <h2 class="text-xl font-semibold"><%= tv.form_title %></h2>
+                        <p class="mt-2 text-lg"><%= tv.form_intro %></p>
+
+                        <form method="post" action="<%= url(page_path) %>" enctype="multipart/form-data" hx-boost="false" class="mt-8 space-y-6" novalidate>
+                            <div>
+                                <label for="document" class="<%= label %>"><%= tv.document %></label>
+                                <input id="document" name="document" type="file" class="<%= file_input %>" aria-invalid="<%= !!errors.document %>" aria-describedby="document-hint" />
+                                <p id="document-hint" class="mt-2 text-sm text-black/50"><%= tv.document_hint %> · <%= tv.max(max_upload_mb) %></p>
+                                <%- err('document') %>
+                            </div>
+                            <div>
+                                <label for="signature" class="<%= label %>"><%= tv.signature %></label>
+                                <input id="signature" name="signature" type="file" accept=".p7s,.p7m,.pem,application/pkcs7-signature,application/pkcs7-mime" class="<%= file_input %>" aria-invalid="<%= !!errors.signature %>" aria-describedby="signature-hint" />
+                                <p id="signature-hint" class="mt-2 text-sm text-black/50"><%= tv.signature_hint %></p>
+                                <%- err('signature') %>
+                            </div>
+                            <button type="submit" class="bg-black px-6 py-3 font-medium text-yellow-300 transition duration-100 hover:bg-black/80"><%= tv.submit %></button>
+                        </form>
+                        <% } %>
+                    </div>
+
+                    <aside class="min-w-0 space-y-10">
+                        <div>
+                            <h2 class="text-xl font-semibold"><%= tv.how_title %></h2>
+                            <ol class="mt-4 space-y-4">
+                                <% tv.how.forEach((step, i) => { %>
+                                <li class="flex gap-4">
+                                    <span class="grid size-8 shrink-0 place-items-center bg-yellow-300 font-semibold"><%= i + 1 %></span>
+                                    <span class="pt-1"><%= step %></span>
+                                </li>
+                                <% }) %>
+                            </ol>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-semibold"><%= tv.privacy_title %></h2>
+                            <p class="mt-2"><%= tv.privacy %></p>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-semibold"><%= tv.reader_title %></h2>
+                            <p class="mt-2"><%= tv.reader %></p>
+                            <a href="<%= url(page_path + '/vottunarstodvar.pem') %>" hx-boost="false" class="mt-3 inline-block at--custom-link"><%= tv.ca_download %></a>
+                        </div>
+                    </aside>
+                </div>
+            </section>
+
+            <%- include('../partials/footer') %>
+        </main>
+
+        <%- include('../partials/scripts') %>
+    </body>
+</html>

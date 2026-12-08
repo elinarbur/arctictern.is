@@ -5,6 +5,7 @@ import { status_text } from "./portal-status";
 import { certs_text } from "./portal-certs";
 import { access_text } from "./portal-access";
 import { links_text } from "./links";
+import { verify_signature_text } from "./verify-signature";
 import { secrets_text, uploads_text } from "./portal-links";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
@@ -371,6 +372,7 @@ export const en: Dictionary = {
         login_password: "Log in with account number and password",
     },
     links: links_text.en,
+    verify_signature: verify_signature_text.en,
     payment: {
         html_title: "Payment",
         pay_to: "Payment to",

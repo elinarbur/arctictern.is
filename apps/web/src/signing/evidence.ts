@@ -108,7 +108,7 @@ const LINE_GOLD = rgb(0.88, 0.69, 0.05);
  * through zero, so the lines pinch together and fan out again. A second, slower wave per line makes them
  * cross each other instead of running parallel. Coordinates are from the top-left (SVG), x across the page.
  */
-const ribbon = (opts: {
+export const ribbon = (opts: {
     lines: number;
     center: (x: number) => number;
     /** Half the band's width; a function of x makes it taper. */

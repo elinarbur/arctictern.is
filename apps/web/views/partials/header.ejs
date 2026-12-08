@@ -1,4 +1,9 @@
-<section class="bg-yellow-300">
+<% const has_waves = typeof waves === "string" && waves; %>
+<section class="bg-yellow-300 <%= has_waves ? 'relative isolate' : '' %>">
+    <% if (has_waves) { %>
+    <%# Decoration (thin lines, like the evidence page on signed documents): behind everything, clipped to the header. %>
+    <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true"><%- waves %></div>
+    <% } %>
     <header class="py-16 pb-8 max-w-7xl mx-auto px-8 at--custom-hover-effect"><%- include('./nav') %></header>
 
     <div class="max-w-7xl mx-auto px-8 pt-8 py-24">

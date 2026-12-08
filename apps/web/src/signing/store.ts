@@ -176,3 +176,9 @@ export const list_signatures = async (certificate_id?: string, take = 50): Promi
         take,
     });
 };
+
+/** The log entry whose signed output has this SHA-256: the file is exactly as it was signed here. */
+export const signature_by_signed_sha256 = async (sha256: string): Promise<DocumentSignatureRow | null> => {
+    if (demo_mode()) return demo.signatures.find((s) => s.signed_sha256 === sha256) ?? null;
+    return db().documentSignature.findFirst({ where: { signed_sha256: sha256 } });
+};

@@ -179,8 +179,15 @@ export type SignFormat = "detached" | "attached" | "pdf";
 
 export class PdfUnsupportedError extends Error {}
 
-/** Whether this looks like a PDF (the header may come after some junk, as readers allow). */
-export const is_pdf = (b: Uint8Array) => Buffer.from(b.subarray(0, 1024)).includes("%PDF-");
+/**
+ * Whether this looks like a PDF: "%PDF-" in the first 1024 bytes (readers allow some junk before it). Not a
+ * DER or PEM file, though: a .p7m wraps a whole PDF, so its header is in there too.
+ */
+export const is_pdf = (b: Uint8Array) => {
+    if (b[0] === 0x30) return false;
+    const head = Buffer.from(b.subarray(0, 1024));
+    return !head.subarray(0, 11).equals(Buffer.from("-----BEGIN ")) && head.includes("%PDF-");
+};
 
 /** Room for the CMS in the PDF (bytes; hex doubles it). Two RSA-4096 certificates and a signature fit easily. */
 const PDF_SIGNATURE_LENGTH = 16_384;

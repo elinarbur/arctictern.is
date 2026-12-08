@@ -4,6 +4,7 @@ import { status_text } from "./portal-status";
 import { certs_text } from "./portal-certs";
 import { access_text } from "./portal-access";
 import { links_text } from "./links";
+import { verify_signature_text } from "./verify-signature";
 import { secrets_text, uploads_text } from "./portal-links";
 import { dns_text } from "./portal-dns";
 import { settings_text } from "./portal-settings";
@@ -370,6 +371,7 @@ export const is = {
         login_password: "Innskrá með reikningsnúmeri og leynilykli",
     },
     links: links_text.is,
+    verify_signature: verify_signature_text.is,
     payment: {
         html_title: "Greiðsla",
         pay_to: "Greiðsla til",
