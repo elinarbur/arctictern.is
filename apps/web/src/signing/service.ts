@@ -13,7 +13,6 @@ import {
     type SigningCertificateRow,
 } from "@/src/signing/store";
 import {
-    algInfoFor,
     checkCsr,
     createAuthority,
     createSignedData,
@@ -247,12 +246,6 @@ const key_label = (cert: x509.X509Certificate) => {
           : a.name;
 };
 
-/** "ECDSA P-256 + SHA-256": how this certificate's key signs. */
-const signature_label = (cert: x509.X509Certificate) => {
-    const info = algInfoFor(cert);
-    return `${info.ecdsa ? key_label(cert) : "RSA PKCS #1 v1.5"} + ${info.digest}`;
-};
-
 export const sign_document = async (
     cert: SigningCertificateRow,
     authority: SigningAuthorityRow,
@@ -309,8 +302,11 @@ export const sign_document = async (
                         key: key_label(signer.cert),
                     },
                     authority: {
-                        subject: ca_cert.subject,
-                        key_id: authority.key_id,
+                        cn: dn_value(ca_cert.subject, "CN"),
+                        ou: dn_value(ca_cert.subject, "OU"),
+                        o: dn_value(ca_cert.subject, "O"),
+                        c: dn_value(ca_cert.subject, "C"),
+                        key: key_label(ca_cert),
                         fingerprint: sha256_hex(ca_cert.rawData),
                         not_after: ca_cert.notAfter,
                     },
@@ -318,7 +314,6 @@ export const sign_document = async (
                         by: evidence.by,
                         ip: evidence.ip,
                         user_agent: evidence.user_agent,
-                        signature_algorithm: signature_label(signer.cert),
                     },
                 }),
             );

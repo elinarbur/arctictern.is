@@ -1,7 +1,9 @@
+import { LOGO_TERN, LOGO_TERN_PATH, LOGO_WORDMARK_PATHS } from "@/src/signing/logo";
 import fontkit from "@pdf-lib/fontkit";
 import { readFileSync } from "fs";
 import path from "path";
 import { PDFDocument, PDFFont, PDFPage, rgb } from "pdf-lib";
+import QRCode from "qrcode";
 
 /**
  * The evidence page ("Sönnunarsíða"): one A4 page added to the end of a PDF before it's signed, with what the
@@ -9,8 +11,14 @@ import { PDFDocument, PDFFont, PDFPage, rgb } from "pdf-lib";
  * The signature covers the page too, so it can't be changed afterwards without breaking the signature.
  *
  * IBM Plex Sans and Mono (data/fonts, SIL Open Font License) like the website, with the thin wave lines
- * ("guilloche") that signing and banking documents often have, in the yellow of the site's top bar.
+ * ("guilloche") that signing and banking documents often have, in the yellow of the site's top bar. At the
+ * bottom, a QR code to the public verification page.
  */
+
+/** Where the QR code goes: redirects to the verification page under arctictern.is/rafraen-undirritun. */
+export const VERIFY_URL = "https://arctictern.is/stadfesta-undirritun";
+
+const TIME_ZONE = "Atlantic/Reykjavik";
 
 export type EvidenceText = {
     kicker: string;
@@ -18,14 +26,10 @@ export type EvidenceText = {
     intro: string;
     sections: { document: string; signer: string; certificate: string; authority: string; event: string };
     labels: Record<string, string>;
-    usage: string;
     method: string;
-    format: (alg: string) => string;
     pages: (n: number) => string;
     original_note: string;
-    verify_title: string;
-    verify: string;
-    footer: string;
+    verify: { title: string; site: string; text: (url: string) => string };
     none: string;
 };
 
@@ -37,8 +41,16 @@ export type EvidenceInput = {
     document: { filename: string; size: number; sha256: string };
     signer: { cn: string; ou: string | null; o: string | null; c: string | null; email: string | null };
     certificate: { serial: string; fingerprint: string; not_before: Date; not_after: Date; key: string };
-    authority: { subject: string; key_id: string; fingerprint: string; not_after: Date };
-    event: { by: string | null; ip: string | null; user_agent: string | null; signature_algorithm: string };
+    authority: {
+        cn: string | null;
+        ou: string | null;
+        o: string | null;
+        c: string | null;
+        key: string;
+        fingerprint: string;
+        not_after: Date;
+    };
+    event: { by: string | null; ip: string | null; user_agent: string | null };
 };
 
 // ---- Fonts ------------------------------------------------------------------------------------------
@@ -85,14 +97,12 @@ const INK = rgb(0.07, 0.07, 0.07);
 const MUTED = rgb(0.42, 0.42, 0.42);
 const FAINT = rgb(0.6, 0.6, 0.6);
 const RULE = rgb(0.88, 0.88, 0.88);
+/** Tailwind gray-100, the panels on the site. */
+const PANEL = rgb(0.953, 0.957, 0.965);
 /** Tailwind yellow-300, the site's top bar. */
 const YELLOW = rgb(1, 0.875, 0.125);
 /** A deeper yellow for thin lines, which would vanish in yellow-300 on white. */
 const LINE_GOLD = rgb(0.88, 0.69, 0.05);
-
-/** The tern from the portal's top bar (viewBox 0 0 640 640). */
-const TERN =
-    "M539.3 64.1C549.2 63.3 558.9 67.1 565.9 74.1C572.9 81.1 576.7 90.8 575.9 100.7C571.9 150 558.5 226.9 529.6 300.4C527.8 304.9 524.1 308.3 519.4 309.7L438.5 334C434.6 335.2 432 338.7 432 342.8C432 347.9 436.1 352 441.2 352L479.8 352C491.8 352 499.5 364.8 493.3 375.1C489.3 381.8 485 388.3 480.6 394.7C478.6 397.6 475.6 399.7 472.2 400.8L374.5 430C370.6 431.2 368 434.7 368 438.8C368 443.9 372.1 448 377.2 448L393.2 448C407.8 448 414.2 465.4 402 473.4C334 518.4 264.3 516.7 219.6 504.7C206.9 501.3 195.6 494.8 185.2 486.8L112 560C103.2 568.8 88.8 568.8 80 560C71.2 551.2 71.2 536.8 80 528L160 448L160.5 448.5C161.2 447.2 162.1 446 163.2 444.9L320 288C328.8 279.2 328.8 264.8 320 256C311.2 247.2 296.8 247.2 288 256L153.7 390.2C144.8 399.1 129.7 394.6 128.7 382C124.4 328.8 138 258.9 201.3 195.6C292.4 104.5 455.5 70.9 539.2 64.1z";
 
 /**
  * A twisted band of thin lines: each line sits at its own offset across the band, and the band's width swings
@@ -102,7 +112,8 @@ const TERN =
 const ribbon = (opts: {
     lines: number;
     center: (x: number) => number;
-    half: number;
+    /** Half the band's width; a function of x makes it taper. */
+    half: number | ((x: number) => number);
     period: number;
     phase: number;
     drift: number;
@@ -116,9 +127,10 @@ const ribbon = (opts: {
         const t = (i / (opts.lines - 1)) * 2 - 1;
         const pts: string[] = [];
         for (let x = x0; x <= x1; x += 4) {
+            const half = typeof opts.half === "number" ? opts.half : opts.half(x);
             const y =
                 opts.center(x) +
-                opts.half *
+                half *
                     (t * Math.sin(w * x + opts.phase) +
                         opts.drift * Math.sin(w * 0.47 * x + opts.phase * 1.7 + t * Math.PI));
             pts.push(`${x.toFixed(1)} ${y.toFixed(1)}`);
@@ -133,16 +145,16 @@ const draw_waves = (page: PDFPage) => {
         for (const p of paths)
             page.drawSvgPath(p, { x: 0, y: H, borderColor: color, borderWidth: width, borderOpacity: opacity });
     };
-    // Top right: a broad band curling up out of the header into the corner.
+    // From the top right corner, a broad band sweeps down behind the title and narrows as it leaves the page
+    // on the left, through the gap between the intro and the first section.
     draw(
         ribbon({
             lines: 52,
-            center: (x) => 150 - (x - 300) * 0.5 + 18 * Math.sin(x / 70),
-            half: 34,
+            center: (x) => 152 - 178 * Math.pow(Math.max(x, 0) / W, 1.2) + 6 * Math.sin(x / 60),
+            half: (x) => 9 + 27 * Math.pow(Math.max(x, 0) / W, 1.4),
             period: 240,
             phase: 0.6,
             drift: 0.6,
-            x0: 330,
         }),
         LINE_GOLD,
         0.22,
@@ -210,7 +222,8 @@ const size_text = (n: number, locale: string) => {
 
 // ---- The page ---------------------------------------------------------------------------------------
 
-type Row = { label: string; value: string; mono?: boolean; note?: string };
+/** `max_lines`: cut a long value there with "…", so the page can't run into the verify panel. */
+type Row = { label: string; value: string; mono?: boolean; note?: string; max_lines?: number };
 
 export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): Promise<Uint8Array> => {
     const doc = await PDFDocument.load(pdf, { updateMetadata: false });
@@ -224,32 +237,54 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
         // Not subset: pdf-lib's subsetter drops glyphs from Plex Mono. All of it is ~170 kB.
         mono: await doc.embedFont(bytes.mono, { subset: false }),
     };
+    // Producer: what made this file. Creator ("Application" in readers): what made the document; kept when it
+    // names the real one (Word, say), set when it's empty or just the library.
+    doc.setProducer("arctictern.is");
+    const creator = doc.getCreator();
+    if (!creator || /pdf-lib/i.test(creator)) doc.setCreator("arctictern.is");
+    doc.setModificationDate(input.signing_time);
     const { text: t, locale } = input;
     const page = doc.addPage([W, H]);
     draw_waves(page);
 
-    const dt = (d: Date, time = true) =>
-        new Intl.DateTimeFormat(locale, {
+    const date = (d: Date) => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: TIME_ZONE }).format(d);
+    /** "8. desember 2026 kl. 14:05:12 (UTC)", or "(UTC+1)" where the zone has an offset. */
+    const date_time = (d: Date) => {
+        const local = new Intl.DateTimeFormat(locale, {
             dateStyle: "long",
-            ...(time ? { timeStyle: "long" } : {}),
-            timeZone: "Atlantic/Reykjavik",
+            timeStyle: "medium",
+            timeZone: TIME_ZONE,
         }).format(d);
-    const iso = (d: Date) => d.toISOString().replace(".000Z", "Z");
+        const zone =
+            new Intl.DateTimeFormat("en-US", { timeZone: TIME_ZONE, timeZoneName: "shortOffset" })
+                .formatToParts(d)
+                .find((p) => p.type === "timeZoneName")?.value ?? "GMT";
+        // "GMT" or "GMT+0" → "UTC"; "GMT+1" → "UTC+1".
+        const offset = zone.replace(/^GMT/, "").replace(/^[+-]0(?::00)?$/, "");
+        return `${local} (UTC${offset})`;
+    };
 
-    // ---- Header
-    let y = H - 52;
-    page.drawSvgPath(TERN, { x: M - 3, y: y + 20, scale: 0.042, color: INK });
-    page.drawText("Arctic Tern", { x: M + 26, y: y + 1, size: 13, font: f.semibold, color: INK });
+    // ---- Header: the logo (arctictern-logo-transparent.svg) and the page's name on the right
+    const LOGO = 1.15; // points per logo unit
+    const logo_x = M - 16 * LOGO; // the tern's left edge (≈16 units in) on the margin
+    const logo_y = H - 36 + 16 * LOGO; // the tern's top edge (16 units down) 36 pt from the top
+    page.drawSvgPath(LOGO_TERN_PATH, {
+        x: logo_x + LOGO_TERN.x * LOGO,
+        y: logo_y - LOGO_TERN.y * LOGO,
+        scale: LOGO_TERN.scale * LOGO,
+        color: INK,
+    });
+    for (const d of LOGO_WORDMARK_PATHS) page.drawSvgPath(d, { x: logo_x, y: logo_y, scale: LOGO, color: INK });
     const kicker = t.kicker.toUpperCase();
     page.drawText(kicker, {
         x: W - M - f.medium.widthOfTextAtSize(kicker, 7.5),
-        y: y + 3,
+        y: logo_y - 30.75 * LOGO, // the wordmark's baseline
         size: 7.5,
         font: f.medium,
         color: MUTED,
     });
 
-    y -= 50;
+    let y = H - 108;
     // The site's highlight: a yellow band behind the lower part of the title.
     const title_w = f.semibold.widthOfTextAtSize(t.title, 22);
     page.drawRectangle({ x: M - 2, y: y - 3, width: title_w + 4, height: 9, color: YELLOW, opacity: 0.6 });
@@ -271,7 +306,13 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
         for (const r of rows) {
             const font = r.mono ? f.mono : f.regular;
             const size = r.mono ? 7.9 : 8.8;
-            const lines = wrap(r.value || t.none, font, size, value_w);
+            let lines = wrap(r.value || t.none, font, size, value_w);
+            if (r.max_lines && lines.length > r.max_lines) {
+                lines = lines.slice(0, r.max_lines);
+                let last = lines[r.max_lines - 1];
+                while (last && font.widthOfTextAtSize(`${last}…`, size) > value_w) last = last.slice(0, -1);
+                lines[r.max_lines - 1] = `${last.trimEnd()}…`;
+            }
             page.drawText(r.label, { x: M, y, size: 7.9, font: f.regular, color: MUTED });
             for (const [i, line] of lines.entries()) {
                 page.drawText(line, { x: M + LABEL_W, y: y - i * 11, size, font, color: r.value ? INK : FAINT });
@@ -284,59 +325,97 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
             y -= 3;
         }
     };
+    const optional = (label: string, value: string | null): Row[] => (value ? [{ label, value }] : []);
 
     const L = t.labels;
     const s = input.signer;
     section(t.sections.document, [
-        { label: L.filename, value: input.document.filename },
+        { label: L.filename, value: input.document.filename, max_lines: 2 },
         { label: L.pages, value: t.pages(original_pages) },
         { label: L.size, value: size_text(input.document.size, locale) },
         { label: L.sha256, value: grouped(input.document.sha256), mono: true, note: t.original_note },
     ]);
     section(t.sections.signer, [
         { label: L.name, value: s.cn },
-        ...(s.ou ? [{ label: L.ou, value: s.ou }] : []),
-        ...(s.o ? [{ label: L.o, value: s.o }] : []),
-        ...(s.c ? [{ label: L.c, value: s.c }] : []),
-        ...(s.email ? [{ label: L.email, value: s.email }] : []),
+        ...optional(L.ou, s.ou),
+        ...optional(L.o, s.o),
+        ...optional(L.c, s.c),
+        ...optional(L.email, s.email),
     ]);
     const c = input.certificate;
     section(t.sections.certificate, [
         { label: L.serial, value: grouped(c.serial), mono: true },
         { label: L.fingerprint, value: grouped(c.fingerprint), mono: true },
-        { label: L.validity, value: `${dt(c.not_before, false)} – ${dt(c.not_after, false)}` },
-        { label: L.key, value: `${c.key} · ${t.usage}` },
+        { label: L.validity, value: `${date(c.not_before)} – ${date(c.not_after)}` },
+        { label: L.key, value: c.key },
     ]);
     const a = input.authority;
     section(t.sections.authority, [
-        { label: L.subject, value: a.subject },
+        ...optional(L.ca_name, a.cn),
+        ...optional(L.ou, a.ou),
+        ...optional(L.o, a.o),
+        ...optional(L.c, a.c),
+        { label: L.key, value: a.key },
         { label: L.fingerprint, value: grouped(a.fingerprint), mono: true },
-        { label: L.valid_to, value: dt(a.not_after, false) },
+        { label: L.valid_to, value: date(a.not_after) },
     ]);
     const e = input.event;
     section(t.sections.event, [
-        { label: L.time, value: dt(input.signing_time), note: iso(input.signing_time) },
+        { label: L.time, value: date_time(input.signing_time) },
         { label: L.by, value: e.by ?? "" },
         { label: L.ip, value: e.ip ?? "", mono: true },
-        { label: L.user_agent, value: (e.user_agent ?? "").slice(0, 160) },
+        { label: L.user_agent, value: e.user_agent ?? "", max_lines: 2 },
         { label: L.method, value: t.method },
-        { label: L.format, value: t.format(e.signature_algorithm) },
         { label: L.reference, value: input.reference, mono: true },
     ]);
 
-    // ---- Footer: how to check it
-    const fy = 70;
-    page.drawLine({ start: { x: M, y: fy + 30 }, end: { x: W - M, y: fy + 30 }, thickness: 0.6, color: RULE });
-    page.drawText(t.verify_title, { x: M, y: fy + 14, size: 8.4, font: f.medium, color: INK });
-    let vy = fy + 2;
-    for (const line of wrap(t.verify, f.regular, 7.8, W - 2 * M - 120)) {
-        page.drawText(line, { x: M, y: vy, size: 7.8, font: f.regular, color: MUTED });
-        vy -= 10.5;
+    // ---- Verify panel: a QR code to the verification page, like the card payment box on Icelandic invoices
+    const QR = 56;
+    const PAD = 13;
+    const panel = { x: M - PAD, y: 32, width: W - 2 * M + 2 * PAD, height: QR + 2 * PAD };
+    page.drawRectangle({ ...panel, color: PANEL });
+    const qr = QRCode.create(VERIFY_URL, { errorCorrectionLevel: "M" });
+    const n = qr.modules.size;
+    const quiet = 2; // modules of white around the code
+    const unit = QR / (n + 2 * quiet);
+    const qx = panel.x + PAD;
+    const qy = panel.y + PAD;
+    page.drawRectangle({ x: qx, y: qy, width: QR, height: QR, color: rgb(1, 1, 1) });
+    for (let row = 0; row < n; row++) {
+        // One rectangle per run of dark modules in a row.
+        for (let col = 0; col < n;) {
+            if (!qr.modules.get(row, col)) {
+                col++;
+                continue;
+            }
+            let end = col;
+            while (end < n && qr.modules.get(row, end)) end++;
+            page.drawRectangle({
+                x: qx + (quiet + col) * unit,
+                y: qy + QR - (quiet + row + 1) * unit,
+                width: (end - col) * unit + 0.05, // a hair wider, so runs don't show seams
+                height: unit + 0.05,
+                color: INK,
+            });
+            col = end;
+        }
     }
-    const right = (s: string, yy: number, font: PDFFont, size: number, color = MUTED) =>
-        page.drawText(s, { x: W - M - font.widthOfTextAtSize(s, size), y: yy, size, font, color });
-    right("arctictern.is", fy + 14, f.medium, 8.4, INK);
-    right(t.footer.replace("{n}", String(original_pages + 1)), fy + 2, f.regular, 7.8);
+    const tx = qx + QR + 18;
+    const title_size = 10.5;
+    const mid = qy + QR / 2;
+    page.drawText(t.verify.title, { x: tx, y: mid + 3, size: title_size, font: f.semibold, color: INK });
+    page.drawText(` – ${t.verify.site}`, {
+        x: tx + f.semibold.widthOfTextAtSize(t.verify.title, title_size),
+        y: mid + 3,
+        size: title_size,
+        font: f.regular,
+        color: INK,
+    });
+    let vy = mid - 12;
+    for (const line of wrap(t.verify.text(VERIFY_URL), f.regular, 8.4, panel.x + panel.width - PAD - tx)) {
+        page.drawText(line, { x: tx, y: vy, size: 8.4, font: f.regular, color: MUTED });
+        vy -= 11;
+    }
 
     return doc.save({ useObjectStreams: false });
 };
