@@ -1,4 +1,5 @@
 import { decrypt, encrypt } from "@/src/settings/secrets";
+import { add_evidence_page, type EvidenceText } from "@/src/signing/evidence";
 import {
     CA_KEY_PURPOSE,
     CERT_KEY_PURPOSE,
@@ -12,6 +13,7 @@ import {
     type SigningCertificateRow,
 } from "@/src/signing/store";
 import {
+    algInfoFor,
     checkCsr,
     createAuthority,
     createSignedData,
@@ -223,32 +225,109 @@ const add_placeholder = async (
     }
 };
 
+/** What the evidence page needs from the request; the rest comes from the certificate and CA. */
+export type EvidenceRequest = {
+    text: EvidenceText;
+    locale: string;
+    /** The signature log id, printed on the page. */
+    reference: string;
+    filename: string;
+    by: string | null;
+    ip: string | null;
+    user_agent: string | null;
+};
+
+/** "ECDSA P-256", "RSA 2048": what kind of key a certificate has. */
+const key_label = (cert: x509.X509Certificate) => {
+    const a = cert.publicKey.algorithm as Algorithm & { namedCurve?: string; modulusLength?: number };
+    return a.name === "ECDSA"
+        ? `ECDSA ${a.namedCurve}`
+        : a.name.startsWith("RSA")
+          ? `RSA ${a.modulusLength ?? ""}`.trim()
+          : a.name;
+};
+
+/** "ECDSA P-256 + SHA-256": how this certificate's key signs. */
+const signature_label = (cert: x509.X509Certificate) => {
+    const info = algInfoFor(cert);
+    return `${info.ecdsa ? key_label(cert) : "RSA PKCS #1 v1.5"} + ${info.digest}`;
+};
+
 export const sign_document = async (
     cert: SigningCertificateRow,
     authority: SigningAuthorityRow,
     content: Uint8Array,
     format: SignFormat,
     details: PdfDetails = { reason: null, location: null },
+    evidence: EvidenceRequest | null = null,
 ) => {
     const signer = await signer_for(cert);
+    const ca_cert = new x509.X509Certificate(authority.certificate);
     const cms = (data: Uint8Array, detached: boolean, signingTime?: Date) =>
         createSignedData({
             signer,
             content: data,
             detached,
             includeCert: true,
-            extraCerts: [new x509.X509Certificate(authority.certificate)],
+            extraCerts: [ca_cert],
             sid: "issuerSerial",
             signedAttrs: true,
             signingTime,
         });
+    const sha256 = sha256_hex(content);
 
-    if (format !== "pdf") return { output: await cms(content, format === "detached"), sha256: sha256_hex(content) };
+    if (format !== "pdf") return { output: await cms(content, format === "detached"), sha256, evidence_page: false };
 
     if (!is_pdf(content)) throw new PdfUnsupportedError("not a PDF");
-    // The same time goes in the signature dictionary (/M) and the CMS signingTime.
+    // The same time goes in the signature dictionary (/M), the CMS signingTime and the evidence page.
     const signingTime = new Date(Math.floor(Date.now() / 1000) * 1000);
-    const with_placeholder = await add_placeholder(Buffer.from(content), {
+
+    // Only on a PDF that isn't signed yet: adding a page rewrites the file, which would break earlier signatures.
+    let pdf = Buffer.from(content);
+    const evidence_page = !!evidence && pdf_signatures(pdf).length === 0;
+    if (evidence && evidence_page) {
+        try {
+            pdf = Buffer.from(
+                await add_evidence_page(pdf, {
+                    text: evidence.text,
+                    locale: evidence.locale,
+                    reference: evidence.reference,
+                    signing_time: signingTime,
+                    document: { filename: evidence.filename, size: content.length, sha256 },
+                    signer: {
+                        cn: cert.common_name,
+                        ou: cert.organizational_unit,
+                        o: cert.organization,
+                        c: dn_value(cert.subject, "C"),
+                        email: cert.email,
+                    },
+                    certificate: {
+                        serial: cert.serial,
+                        fingerprint: cert.fingerprint,
+                        not_before: cert.not_before,
+                        not_after: cert.not_after,
+                        key: key_label(signer.cert),
+                    },
+                    authority: {
+                        subject: ca_cert.subject,
+                        key_id: authority.key_id,
+                        fingerprint: sha256_hex(ca_cert.rawData),
+                        not_after: ca_cert.notAfter,
+                    },
+                    event: {
+                        by: evidence.by,
+                        ip: evidence.ip,
+                        user_agent: evidence.user_agent,
+                        signature_algorithm: signature_label(signer.cert),
+                    },
+                }),
+            );
+        } catch (err) {
+            throw new PdfUnsupportedError(String((err as Error)?.message ?? err));
+        }
+    }
+
+    const with_placeholder = await add_placeholder(pdf, {
         name: cert.common_name,
         email: cert.email,
         details,
@@ -265,7 +344,7 @@ export const sign_document = async (
     } catch (err) {
         throw new PdfUnsupportedError(String((err as Error)?.message ?? err));
     }
-    return { output, sha256: sha256_hex(content) };
+    return { output, sha256, evidence_page };
 };
 
 // ---- Verifying --------------------------------------------------------------------------------------

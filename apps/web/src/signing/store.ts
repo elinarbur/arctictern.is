@@ -54,6 +54,9 @@ export type DocumentSignatureRow = {
     format: string;
     signed_at: Date;
     signed_by: string | null;
+    ip: string | null;
+    user_agent: string | null;
+    evidence_page: boolean;
 };
 
 export type CertificateStatus = "active" | "revoked" | "expired";
@@ -148,8 +151,11 @@ export const revoke_certificate = async (id: string) => {
 
 // ---- Signature log ----------------------------------------------------------------------------------
 
-export const log_signature = async (row: Omit<DocumentSignatureRow, "id" | "signed_at">) => {
-    const data = { id: new_id("document_signature"), ...row };
+/** `id` can be made beforehand (new_signature_id), when the signature needs to refer to its own log entry. */
+export const new_signature_id = () => new_id("document_signature");
+
+export const log_signature = async (row: Omit<DocumentSignatureRow, "id" | "signed_at"> & { id?: string }) => {
+    const data = { ...row, id: row.id ?? new_signature_id() };
     if (demo_mode()) {
         demo.signatures.push({ ...data, signed_at: new Date() });
         return;

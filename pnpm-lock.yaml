@@ -11,7 +11,7 @@ overrides:
 
 patchedDependencies:
   '@signpdf/placeholder-plain@4.1.0':
-    hash: 9c18777e4189521122487bea0e770a607fbda782ce13c576edf5912701c526e5
+    hash: 360c441e9a8af587af1e10e700411e7d528f13a5e94a22eac05a99a836f979c4
     path: patches/@signpdf__placeholder-plain@4.1.0.patch
 
 importers:
@@ -70,12 +70,15 @@ importers:
       '@aws-sdk/lib-storage':
         specifier: ^3.1184.0
         version: 3.1184.0(@aws-sdk/client-s3@3.1184.0)
+      '@pdf-lib/fontkit':
+        specifier: ^1.1.1
+        version: 1.1.1
       '@signpdf/placeholder-pdf-lib':
         specifier: ^4.1.0
         version: 4.1.0(pdf-lib@1.17.1)
       '@signpdf/placeholder-plain':
         specifier: ^4.1.0
-        version: 4.1.0(patch_hash=9c18777e4189521122487bea0e770a607fbda782ce13c576edf5912701c526e5)(pdfkit@0.10.0)
+        version: 4.1.0(patch_hash=360c441e9a8af587af1e10e700411e7d528f13a5e94a22eac05a99a836f979c4)(pdfkit@0.10.0)
       '@signpdf/signpdf':
         specifier: ^4.1.0
         version: 4.1.0
@@ -401,6 +404,9 @@ packages:
   '@parcel/watcher@2.6.0':
     resolution: {integrity: sha512-7FNeNl8NCE7aINx7WXiKQrPYZWC/hvrTsmk6zmxbI7LTXE7hVek/n8AfVgpe2y82zl3w0HvCHN0bVKMBoJcC0w==}
     engines: {node: '>= 10.0.0'}
+
+  '@pdf-lib/fontkit@1.1.1':
+    resolution: {integrity: sha512-KjMd7grNapIWS/Dm0gvfHEilSyAmeLvrEGVcqLGi0VYebuqqzTbgF29efCx7tvx+IEbG3zQciRSWl3GkUSvjZg==}
 
   '@pdf-lib/standard-fonts@1.0.0':
     resolution: {integrity: sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==}
@@ -2887,6 +2893,10 @@ snapshots:
       '@parcel/watcher-win32-arm64': 2.6.0
       '@parcel/watcher-win32-x64': 2.6.0
 
+  '@pdf-lib/fontkit@1.1.1':
+    dependencies:
+      pako: 1.0.11
+
   '@pdf-lib/standard-fonts@1.0.0':
     dependencies:
       pako: 1.0.11
@@ -3192,7 +3202,7 @@ snapshots:
       '@signpdf/utils': 4.1.0
       pdfkit: 0.10.0
 
-  '@signpdf/placeholder-plain@4.1.0(patch_hash=9c18777e4189521122487bea0e770a607fbda782ce13c576edf5912701c526e5)(pdfkit@0.10.0)':
+  '@signpdf/placeholder-plain@4.1.0(patch_hash=360c441e9a8af587af1e10e700411e7d528f13a5e94a22eac05a99a836f979c4)(pdfkit@0.10.0)':
     dependencies:
       '@signpdf/placeholder-pdfkit010': 4.1.0(pdfkit@0.10.0)
       '@signpdf/utils': 4.1.0

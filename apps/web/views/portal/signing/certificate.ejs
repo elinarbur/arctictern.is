@@ -144,7 +144,7 @@ openssl cms -verify -binary -inform DER \
                     <tr>
                         <td class="px-6 py-3">
                             <span class="break-all"><%= s.filename %></span>
-                            <p class="text-xs text-black/50"><%= size(s.size) %> · <%= ts.formats[s.format] %></p>
+                            <p class="text-xs text-black/50"><%= size(s.size) %> · <%= ts.formats[s.format] %><% if (s.evidence_page) { %> · <%= ts.evidence.kicker %><% } %></p>
                         </td>
                         <td class="hidden px-3 py-3 font-mono text-xs break-all text-black/60 md:table-cell">
                             <%= s.sha256 %>
@@ -152,6 +152,8 @@ openssl cms -verify -binary -inform DER \
                         <td class="px-6 py-3 whitespace-nowrap text-black/60">
                             <%= datetime(s.signed_at) %><% if (s.signed_by) { %>
                             <p class="text-xs text-black/50"><%= s.signed_by %></p>
+                            <% } %><% if (s.ip) { %>
+                            <p class="font-mono text-xs text-black/50"><%= s.ip %></p>
                             <% } %>
                         </td>
                     </tr>

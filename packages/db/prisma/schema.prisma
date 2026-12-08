@@ -1064,10 +1064,15 @@ model DocumentSignature {
   size           Int
   /// SHA-256 of the document (hex).
   sha256         String
-  /// "detached" (.p7s) or "attached" (.p7m).
+  /// "pdf" (in the PDF), "detached" (.p7s) or "attached" (.p7m).
   format         String
   signed_at      DateTime           @default(now())
   signed_by      String?
+  /// Where the signing was done from (the staff member's address and browser).
+  ip             String?
+  user_agent     String?
+  /// An evidence page was added to the end of the PDF before signing.
+  evidence_page  Boolean            @default(false)
 
   @@index([certificate_id])
   @@map("document_signatures")

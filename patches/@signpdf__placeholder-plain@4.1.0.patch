@@ -1,3 +1,16 @@
+diff --git a/dist/createBufferTrailer.js b/dist/createBufferTrailer.js
+index fa7d567f7f20c1e1048b8cf4d9c6529fd2c0df17..28ef6cbeeb640d5a1f30ba3489adacc86d479e65 100644
+--- a/dist/createBufferTrailer.js
++++ b/dist/createBufferTrailer.js
+@@ -19,6 +19,6 @@ const createBufferTrailer = (pdf, info, addedReferences) => {
+     rows[index + 1] = `${index} 1\n${paddedOffset} 00000 n `;
+   });
+   rows = rows.filter(row => row !== undefined);
+-  return Buffer.concat([Buffer.from('xref\n'), Buffer.from(`${info.xref.startingIndex} 1\n`), Buffer.from(rows.join('\n')), Buffer.from('\ntrailer\n'), Buffer.from('<<\n'), Buffer.from(`/Size ${info.xref.maxIndex + 1}\n`), Buffer.from(`/Root ${info.rootRef}\n`), Buffer.from(info.infoRef ? `/Info ${info.infoRef}\n` : ''), Buffer.from(`/Prev ${info.xRefPosition}\n`), Buffer.from('>>\n'), Buffer.from('startxref\n'), Buffer.from(`${pdf.length}\n`), Buffer.from('%%EOF')]);
++  return Buffer.concat([Buffer.from('xref\n'), Buffer.from(`${info.xref.startingIndex} 1\n`), Buffer.from(rows.join('\n')), Buffer.from('\ntrailer\n'), Buffer.from('<<\n'), Buffer.from(`/Size ${info.xref.maxIndex + 1}\n`), Buffer.from(`/Root ${info.rootRef}\n`), Buffer.from(info.infoRef ? `/Info ${info.infoRef}\n` : ''), Buffer.from(`/Prev ${info.xRefPosition}\n`), Buffer.from('>>\n'), Buffer.from('startxref\n'), Buffer.from(`${pdf.length + 1}\n`), Buffer.from('%%EOF')]);
+ };
+ var _default = exports.default = createBufferTrailer;
+\ No newline at end of file
 diff --git a/dist/plainAddPlaceholder.js b/dist/plainAddPlaceholder.js
 index 63c9552dc82a6eece3e8145de2b13b985cc94921..cf78c93e472a5e96b3110bbe64c406f2e3f9a1e1 100644
 --- a/dist/plainAddPlaceholder.js

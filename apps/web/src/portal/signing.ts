@@ -1,4 +1,4 @@
-import { EMAIL, h, text } from "@/src/portal/forms";
+import { checked, EMAIL, h, text } from "@/src/portal/forms";
 import { tools_page } from "@/src/portal/tools-nav";
 import { secrets_available } from "@/src/settings/secrets";
 import {
@@ -26,6 +26,7 @@ import {
     list_certificates,
     list_signatures,
     log_signature,
+    new_signature_id,
     revoke_certificate,
     type SigningAuthorityRow,
     type SigningCertificateRow,
@@ -136,7 +137,9 @@ router.get(
     "/",
     page,
     h(async (req, res) =>
-        render_overview(res, { sign_values: { certificate_id: String(req.query.skilriki ?? ""), format: "pdf" } }),
+        render_overview(res, {
+            sign_values: { certificate_id: String(req.query.skilriki ?? ""), format: "pdf", evidence: "1" },
+        }),
     ),
 );
 
@@ -342,6 +345,7 @@ router.post(
             format,
             reason: text(req, "reason", 200),
             location: text(req, "location", 100),
+            evidence: checked(req, "evidence") ? "1" : "",
         };
         const errors: Errors = {};
         if (res.locals.upload_error) errors.document = e.upload;
@@ -354,12 +358,30 @@ router.post(
         if (Object.keys(errors).length)
             return render_overview(res, { sign_values: values, sign_errors: errors, status: 400 });
 
+        const filename = clean_filename(Buffer.from(doc!.originalname, "latin1").toString("utf8"));
+        const reference = new_signature_id();
+        const ip = req.ip ?? null;
+        const user_agent = req.get("user-agent")?.slice(0, 500) ?? null;
         let signed;
         try {
-            signed = await sign_document(cert!, authority!, new Uint8Array(doc!.buffer), format, {
-                reason: values.reason || null,
-                location: values.location || null,
-            });
+            signed = await sign_document(
+                cert!,
+                authority!,
+                new Uint8Array(doc!.buffer),
+                format,
+                { reason: values.reason || null, location: values.location || null },
+                values.evidence
+                    ? {
+                          text: res.locals.t.portal.signing.evidence,
+                          locale: res.locals.lang === "is" ? "is-IS" : "en-GB",
+                          reference,
+                          filename,
+                          by: who(res),
+                          ip,
+                          user_agent,
+                      }
+                    : null,
+            );
         } catch (err) {
             const field =
                 err instanceof KeyUnavailableError
@@ -371,14 +393,17 @@ router.post(
             const message = field === "certificate_id" ? e.key_unavailable : e.pdf_unsupported;
             return render_overview(res, { sign_values: values, sign_errors: { [field]: message }, status: 400 });
         }
-        const filename = clean_filename(Buffer.from(doc!.originalname, "latin1").toString("utf8"));
         await log_signature({
+            id: reference,
             certificate_id: cert!.id,
             filename,
             size: doc!.size,
             sha256: signed.sha256,
             format,
             signed_by: who(res),
+            ip,
+            user_agent,
+            evidence_page: signed.evidence_page,
         });
 
         const out = {
