@@ -2,7 +2,7 @@ import { LOGO_TERN, LOGO_TERN_PATH, LOGO_WORDMARK_PATHS } from "@/src/signing/lo
 import fontkit from "@pdf-lib/fontkit";
 import { readFileSync } from "fs";
 import path from "path";
-import { PDFDocument, PDFFont, PDFPage, rgb } from "pdf-lib";
+import { PDFDocument, PDFFont, PDFPage, PDFString, rgb } from "pdf-lib";
 import QRCode from "qrcode";
 
 /**
@@ -28,8 +28,7 @@ export type EvidenceText = {
     labels: Record<string, string>;
     method: string;
     pages: (n: number) => string;
-    original_note: string;
-    verify: { title: string; site: string; text: (url: string) => string };
+    verify: { title: string; text: (url: string) => string };
     none: string;
 };
 
@@ -157,7 +156,7 @@ const draw_waves = (page: PDFPage) => {
             drift: 0.6,
         }),
         LINE_GOLD,
-        0.22,
+        0.11,
     );
     // Bottom: a long sweep from the left edge, rising on the right into the space under the content.
     draw(
@@ -170,12 +169,12 @@ const draw_waves = (page: PDFPage) => {
             drift: 0.5,
         }),
         LINE_GOLD,
-        0.24,
+        0.12,
     );
     draw(
         ribbon({ lines: 32, center: (x) => H + 6 - x * 0.1, half: 24, period: 280, phase: 4.2, drift: 0.7 }),
         FAINT,
-        0.16,
+        0.08,
         0.25,
     );
 };
@@ -265,7 +264,7 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
     };
 
     // ---- Header: the logo (arctictern-logo-transparent.svg) and the page's name on the right
-    const LOGO = 1.15; // points per logo unit
+    const LOGO = 0.72; // points per logo unit: small, like the header on arctictern.is
     const logo_x = M - 16 * LOGO; // the tern's left edge (≈16 units in) on the margin
     const logo_y = H - 36 + 16 * LOGO; // the tern's top edge (16 units down) 36 pt from the top
     page.drawSvgPath(LOGO_TERN_PATH, {
@@ -284,7 +283,7 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
         color: MUTED,
     });
 
-    let y = H - 108;
+    let y = H - 100;
     // The site's highlight: a yellow band behind the lower part of the title.
     const title_w = f.semibold.widthOfTextAtSize(t.title, 22);
     page.drawRectangle({ x: M - 2, y: y - 3, width: title_w + 4, height: 9, color: YELLOW, opacity: 0.6 });
@@ -333,7 +332,8 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
         { label: L.filename, value: input.document.filename, max_lines: 2 },
         { label: L.pages, value: t.pages(original_pages) },
         { label: L.size, value: size_text(input.document.size, locale) },
-        { label: L.sha256, value: grouped(input.document.sha256), mono: true, note: t.original_note },
+        // The uploaded document's hash. The signed file's can't be here: this page is part of what's signed.
+        { label: L.sha256, value: grouped(input.document.sha256), mono: true },
     ]);
     section(t.sections.signer, [
         { label: L.name, value: s.cn },
@@ -400,20 +400,37 @@ export const add_evidence_page = async (pdf: Uint8Array, input: EvidenceInput): 
             col = end;
         }
     }
+    /** A clickable area that opens the verification page. */
+    const link = (x: number, y0: number, width: number, height: number) => {
+        const annot = doc.context.obj({
+            Type: "Annot",
+            Subtype: "Link",
+            Rect: [x, y0, x + width, y0 + height],
+            Border: [0, 0, 0],
+            A: { Type: "Action", S: "URI", URI: PDFString.of(VERIFY_URL) },
+        });
+        page.node.addAnnot(doc.context.register(annot));
+    };
+    link(qx, qy, QR, QR);
+
     const tx = qx + QR + 18;
-    const title_size = 10.5;
     const mid = qy + QR / 2;
-    page.drawText(t.verify.title, { x: tx, y: mid + 3, size: title_size, font: f.semibold, color: INK });
-    page.drawText(` – ${t.verify.site}`, {
-        x: tx + f.semibold.widthOfTextAtSize(t.verify.title, title_size),
-        y: mid + 3,
-        size: title_size,
-        font: f.regular,
-        color: INK,
-    });
+    page.drawText(t.verify.title, { x: tx, y: mid + 3, size: 10.5, font: f.semibold, color: INK });
+    // The address without "https://"; the link still goes to the full URL.
+    const shown = VERIFY_URL.replace(/^https:\/\//, "");
+    const text_size = 8.4;
     let vy = mid - 12;
-    for (const line of wrap(t.verify.text(VERIFY_URL), f.regular, 8.4, panel.x + panel.width - PAD - tx)) {
-        page.drawText(line, { x: tx, y: vy, size: 8.4, font: f.regular, color: MUTED });
+    for (const line of wrap(t.verify.text(shown), f.regular, text_size, panel.x + panel.width - PAD - tx)) {
+        page.drawText(line, { x: tx, y: vy, size: text_size, font: f.regular, color: MUTED });
+        const at = line.indexOf(shown);
+        if (at >= 0) {
+            link(
+                tx + f.regular.widthOfTextAtSize(line.slice(0, at), text_size),
+                vy - 2.5,
+                f.regular.widthOfTextAtSize(shown, text_size),
+                text_size + 3,
+            );
+        }
         vy -= 11;
     }
 

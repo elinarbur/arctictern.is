@@ -51,6 +51,7 @@ export type DocumentSignatureRow = {
     filename: string;
     size: number;
     sha256: string;
+    signed_sha256: string | null;
     format: string;
     signed_at: Date;
     signed_by: string | null;

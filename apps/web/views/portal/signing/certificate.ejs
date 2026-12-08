@@ -147,7 +147,10 @@ openssl cms -verify -binary -inform DER \
                             <p class="text-xs text-black/50"><%= size(s.size) %> · <%= ts.formats[s.format] %><% if (s.evidence_page) { %> · <%= ts.evidence.kicker %><% } %></p>
                         </td>
                         <td class="hidden px-3 py-3 font-mono text-xs break-all text-black/60 md:table-cell">
-                            <%= s.sha256 %>
+                            <p><span class="font-sans text-black/40"><%= ts.log_original %></span> <%= s.sha256 %></p>
+                            <% if (s.signed_sha256) { %>
+                            <p class="mt-1"><span class="font-sans text-black/40"><%= ts.log_signed %></span> <%= s.signed_sha256 %></p>
+                            <% } %>
                         </td>
                         <td class="px-6 py-3 whitespace-nowrap text-black/60">
                             <%= datetime(s.signed_at) %><% if (s.signed_by) { %>

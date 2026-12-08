@@ -32,6 +32,7 @@ import {
     type SigningCertificateRow,
 } from "@/src/signing/store";
 import { x509 } from "@arctictern/x509";
+import { createHash } from "crypto";
 import express, { NextFunction, Request, Response } from "express";
 import multer from "multer";
 import path from "path";
@@ -399,6 +400,7 @@ router.post(
             filename,
             size: doc!.size,
             sha256: signed.sha256,
+            signed_sha256: createHash("sha256").update(signed.output).digest("hex"),
             format,
             signed_by: who(res),
             ip,

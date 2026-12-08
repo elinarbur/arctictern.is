@@ -1062,8 +1062,10 @@ model DocumentSignature {
   certificate    SigningCertificate @relation(fields: [certificate_id], references: [id], onDelete: Cascade)
   filename       String
   size           Int
-  /// SHA-256 of the document (hex).
+  /// SHA-256 of the document as uploaded (hex).
   sha256         String
+  /// SHA-256 of the signed output (.pdf, .p7s or .p7m) as downloaded (hex).
+  signed_sha256  String?
   /// "pdf" (in the PDF), "detached" (.p7s) or "attached" (.p7m).
   format         String
   signed_at      DateTime           @default(now())
