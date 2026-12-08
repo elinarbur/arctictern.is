@@ -44,13 +44,25 @@
             <fieldset>
                 <legend class="<%= label %>"><%= ts.format %></legend>
                 <div class="flex flex-wrap gap-2">
-                    <% for (const f of ['detached', 'attached']) { %>
+                    <% for (const f of ['pdf', 'detached', 'attached']) { %>
                     <label class="flex cursor-pointer items-center gap-2 bg-gray-100 px-3 py-2.5 text-sm transition-colors duration-200 hover:bg-gray-200/70 has-[:checked]:bg-yellow-100">
-                        <input type="radio" name="format" value="<%= f %>" class="size-4 accent-black" <%= (sign_values.format || 'detached') === f ? 'checked' : '' %> /> <%= ts.formats[f] %>
+                        <input type="radio" name="format" value="<%= f %>" class="size-4 accent-black" <%= (sign_values.format || 'pdf') === f ? 'checked' : '' %> /> <%= ts.formats[f] %>
                     </label>
                     <% } %>
                 </div>
             </fieldset>
+            <div class="grid gap-5 sm:grid-cols-2" data-show-if="format=pdf">
+                <div>
+                    <label for="reason" class="<%= label %>"><%= ts.reason %></label>
+                    <input id="reason" name="reason" value="<%= sign_values.reason ?? '' %>" maxlength="200" class="<%= input %>" />
+                    <p class="mt-1 text-xs text-black/50"><%= ts.reason_hint %></p>
+                </div>
+                <div>
+                    <label for="location" class="<%= label %>"><%= ts.location %></label>
+                    <input id="location" name="location" value="<%= sign_values.location ?? '' %>" maxlength="100" class="<%= input %>" />
+                    <p class="mt-1 text-xs text-black/50"><%= ts.location_hint %></p>
+                </div>
+            </div>
             <button type="submit" class="flex h-11 items-center gap-2 bg-black px-5 text-sm font-medium text-gray-100 transition duration-200 hover:bg-black/85"><%- include('../partials/icon', { name: 'download', cls: 'size-4' }) %> <%= ts.sign %></button>
         </form>
         <% } %>
@@ -64,7 +76,7 @@
         <form method="post" action="<%= url(signing_base + '/stadfesta') %>" enctype="multipart/form-data" hx-boost="false" class="mt-5 space-y-5" novalidate>
             <div>
                 <p class="<%= label %>"><%= ts.signature_file %></p>
-                <%- file_input('signature', '.p7s / .p7m', verify_errors.signature) %>
+                <%- file_input('signature', 'PDF / .p7s / .p7m', verify_errors.signature) %>
                 <%- err(verify_errors, 'signature') %>
             </div>
             <div>
@@ -76,24 +88,28 @@
         </form>
 
         <% if (report) { %>
-        <div class="mt-6 p-4 <%= report.valid && !report.revoked_at_signing && report.in_validity_at_signing !== false && report.authority ? 'bg-green-50' : report.valid ? 'bg-yellow-50' : 'bg-red-50' %>">
-            <p class="font-semibold"><%= report.valid ? ts.result_valid : ts.result_invalid %></p>
-            <% if (!report.valid && report.failure) { %><p class="mt-1 text-sm text-red-800"><%= ts.failures[report.failure] ?? report.failure %></p><% } %>
+        <% report.signatures.forEach((r, i) => { const good = r.valid && !r.revoked_at_signing && r.in_validity_at_signing !== false && r.authority; %>
+        <div class="mt-6 p-4 <%= good ? 'bg-green-50' : r.valid ? 'bg-yellow-50' : 'bg-red-50' %>">
+            <% if (report.signatures.length > 1) { %><p class="text-xs text-black/50"><%= ts.result_signature_n(i + 1, report.signatures.length) %></p><% } %>
+            <p class="font-semibold"><%= r.valid ? ts.result_valid : ts.result_invalid %></p>
+            <% if (!r.valid && r.failure) { %><p class="mt-1 text-sm text-red-800"><%= ts.failures[r.failure] ?? r.failure %></p><% } %>
             <dl class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                <% if (report.signer_subject) { %><div class="sm:col-span-2"><dt class="text-xs text-black/50"><%= ts.signer %></dt><dd class="mt-0.5 break-words"><%= report.signer_subject %></dd></div><% } %>
-                <div><dt class="text-xs text-black/50"><%= ts.signed_at %></dt><dd class="mt-0.5"><%= report.signing_time ? datetime_long(report.signing_time) : '–' %></dd></div>
-                <div><dt class="text-xs text-black/50"><%= ts.result_ca %></dt><dd class="mt-0.5"><% if (report.authority) { %><a class="underline" href="<%= url(signing_base + '/vottun/' + report.authority.id) %>"><%= cn(report.authority.name) %></a><% } else { %><span class="text-red-800"><%= ts.result_unknown_ca %></span><% } %></dd></div>
-                <% if (report.document_sha256) { %><div class="sm:col-span-2"><dt class="text-xs text-black/50"><%= ts.sha256 %></dt><dd class="mt-0.5 font-mono text-xs break-all"><%= report.document_sha256 %></dd></div><% } %>
+                <% if (r.signer_subject) { %><div class="sm:col-span-2"><dt class="text-xs text-black/50"><%= ts.signer %></dt><dd class="mt-0.5 break-words"><%= r.signer_subject %></dd></div><% } %>
+                <div><dt class="text-xs text-black/50"><%= ts.signed_at %></dt><dd class="mt-0.5"><%= r.signing_time ? datetime_long(r.signing_time) : '–' %></dd></div>
+                <div><dt class="text-xs text-black/50"><%= ts.result_ca %></dt><dd class="mt-0.5"><% if (r.authority) { %><a class="underline" href="<%= url(signing_base + '/vottun/' + r.authority.id) %>"><%= cn(r.authority.name) %></a><% } else { %><span class="text-red-800"><%= ts.result_unknown_ca %></span><% } %></dd></div>
             </dl>
             <ul class="mt-3 space-y-1 text-sm">
-                <% if (report.ours) { %><li><a class="underline" href="<%= url(signing_base + '/skilriki/' + report.ours.id) %>"><%= ts.result_ours %></a> · <%= ts.status[report.ours_status] %></li><% } else if (report.signer_subject) { %><li class="text-black/70"><%= ts.result_not_ours %></li><% } %>
-                <% if (report.revoked_at_signing) { %><li class="text-red-800"><%= ts.result_revoked %></li><% } else if (report.ours?.revoked_at) { %><li class="text-yellow-900"><%= ts.result_revoked_after %> (<%= datetime(report.ours.revoked_at) %>)</li><% } %>
-                <% if (report.in_validity_at_signing === false) { %><li class="text-red-800"><%= ts.result_outside_validity %></li><% } %>
+                <% if (r.ours) { %><li><a class="underline" href="<%= url(signing_base + '/skilriki/' + r.ours.id) %>"><%= ts.result_ours %></a> · <%= ts.status[r.ours_status] %></li><% } else if (r.signer_subject) { %><li class="text-black/70"><%= ts.result_not_ours %></li><% } %>
+                <% if (r.revoked_at_signing) { %><li class="text-red-800"><%= ts.result_revoked %></li><% } else if (r.ours?.revoked_at) { %><li class="text-yellow-900"><%= ts.result_revoked_after %> (<%= datetime(r.ours.revoked_at) %>)</li><% } %>
+                <% if (r.in_validity_at_signing === false) { %><li class="text-red-800"><%= ts.result_outside_validity %></li><% } %>
+                <% if (r.covers_whole_file === false) { %><li class="text-yellow-900"><%= ts.result_partial %></li><% } %>
             </ul>
-            <% if (report.content && typeof extracted_name === 'string') { %>
-            <a href="<%= url(signing_base + '/stadfesta/efni?nafn=' + encodeURIComponent(extracted_name)) %>" hx-boost="false" class="mt-3 inline-flex items-center gap-1.5 text-sm underline"><%- include('../partials/icon', { name: 'download', cls: 'size-4' }) %> <%= ts.result_download_content %></a>
-            <% } %>
         </div>
+        <% }) %>
+        <% if (report.document_sha256) { %><p class="mt-3 text-xs text-black/50"><%= ts.sha256 %>: <span class="font-mono break-all"><%= report.document_sha256 %></span></p><% } %>
+        <% if (report.content && typeof extracted_name === 'string') { %>
+        <a href="<%= url(signing_base + '/stadfesta/efni?nafn=' + encodeURIComponent(extracted_name)) %>" hx-boost="false" class="mt-3 inline-flex items-center gap-1.5 text-sm underline"><%- include('../partials/icon', { name: 'download', cls: 'size-4' }) %> <%= ts.result_download_content %></a>
+        <% } %>
         <% } %>
     </section>
 </div>

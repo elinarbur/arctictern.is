@@ -8,6 +8,8 @@ COPY apps/web/package.json /repo/apps/web/
 COPY apps/auth/package.json /repo/apps/auth/
 COPY packages/db/package.json /repo/packages/db/
 COPY packages/x509/package.json /repo/packages/x509/
+# pnpm patches (patchedDependencies in package.json); the install fails without them
+COPY patches /repo/patches/
 RUN pnpm install --frozen-lockfile
 COPY . /repo
 RUN pnpm --filter "@arctictern/auth..." build

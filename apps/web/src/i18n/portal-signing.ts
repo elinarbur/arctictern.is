@@ -4,7 +4,7 @@ const signing_is = {
     title: "Undirritun",
     intro: "Vottunarstöðvar sem gefa út undirritunarskilríki, eitt á hvern undirritara (CN) í skipulagseiningu (OU) eða öðru fyrirtæki. Undirritaðu skjal með þeim og staðfestu undirritanir.",
     format_note:
-        "Undirritunin er CMS (PKCS #7): .p7s við hlið skjalsins, eða .p7m með skjalinu inni í. PDF-lesarar sýna hana ekki; staðfest með openssl eða hér.",
+        "Í PDF-skjalinu: undirritunin fer inn í PDF-skjalið (adbe.pkcs7.detached) og PDF-lesarar sýna hana. .p7s og .p7m eru CMS (PKCS #7) fyrir hvaða skrá sem er; staðfest með openssl eða hér.",
     authorities: "Vottunarstöðvar",
     new_authority: "Ný vottunarstöð",
     no_authorities: "Engin vottunarstöð enn. Búðu fyrst til vottunarstöð, svo skilríki undir henni.",
@@ -15,7 +15,8 @@ const signing_is = {
     sign: "Undirrita skjal",
     sign_intro: "Skjalið er ekki geymt; aðeins heiti þess, stærð og SHA-256 eru skráð.",
     verify: "Staðfesta undirritun",
-    verify_intro: "Sendu undirritunina (.p7s eða .p7m) og, ef hún er aðskilin, skjalið sjálft.",
+    verify_intro:
+        "Sendu undirritað PDF-skjal, eða undirritunina (.p7s eða .p7m) og, ef hún er aðskilin, skjalið sjálft.",
     log: "Nýlegar undirritanir",
     no_log: "Ekkert undirritað enn.",
     back: "Til baka",
@@ -52,9 +53,16 @@ const signing_is = {
     csr: "Beiðni (CSR, PEM)",
     certificate: "Skilríki",
     document: "Skjal",
-    signature_file: "Undirritun (.p7s / .p7m)",
+    signature_file: "Undirritun (PDF / .p7s / .p7m)",
     format: "Snið",
-    formats: { detached: "Aðskilin (.p7s)", attached: "Skjal inni í (.p7m)" } as Record<string, string>,
+    formats: { pdf: "Í PDF-skjalinu", detached: "Aðskilin (.p7s)", attached: "Skjal inni í (.p7m)" } as Record<
+        string,
+        string
+    >,
+    reason: "Ástæða",
+    reason_hint: "Valfrjálst; PDF-lesarar sýna hana, t.d. „Samþykkt“.",
+    location: "Staður",
+    location_hint: "Valfrjálst, t.d. „Reykjavík“.",
     choose_file: "Veldu skrá",
     // Details
     subject: "Viðfang",
@@ -93,6 +101,8 @@ const signing_is = {
     result_revoked_after: "Skilríkið hefur verið afturkallað síðan",
     result_outside_validity: "Skilríkið var ekki í gildi þegar var undirritað",
     result_download_content: "Sækja skjalið úr undirrituninni",
+    result_signature_n: (n: number, of: number) => `Undirritun ${n} af ${of}`,
+    result_partial: "Nær ekki yfir allt skjalið: einhverju var bætt við á eftir (t.d. annarri undirritun).",
     failures: {
         digest_mismatch: "Skjalið passar ekki við undirritunina (breytt eða rangt skjal)",
         bad_signature: "Undirritunin sjálf er ógild",
@@ -100,6 +110,7 @@ const signing_is = {
         no_content: "Ekkert skjal",
         no_signer: "Enginn undirritari",
         not_signed_data: "Ekki undirritun",
+        unreadable: "Ekki tókst að lesa undirritunina",
     } as Record<string, string>,
     errors: {
         cn: "Sláðu inn nafn",
@@ -119,6 +130,9 @@ const signing_is = {
         not_signed_data: "Þetta er ekki CMS undirritun",
         needs_document: "Undirritunin er aðskilin; sendu skjalið líka",
         unreadable: "Ekki tókst að lesa undirritunina",
+        not_pdf: "Þetta er ekki PDF-skjal; veldu .p7s eða .p7m fyrir aðrar skrár",
+        pdf_unsupported: "Ekki tókst að setja undirritun í þetta PDF-skjal (dulkóðað eða skemmt?)",
+        no_pdf_signatures: "Engin undirritun fannst í PDF-skjalinu",
     } as Record<string, string>,
 };
 
@@ -126,7 +140,7 @@ const signing_en: typeof signing_is = {
     title: "Signing",
     intro: "CAs that issue document signing certificates, one per signer (CN) in an organisational unit (OU) or another organisation. Sign documents with them and check signatures.",
     format_note:
-        "The signature is CMS (PKCS #7): a .p7s next to the document, or a .p7m with the document inside. PDF readers don't show it; check it with openssl or here.",
+        "In the PDF: the signature goes into the PDF (adbe.pkcs7.detached) and PDF readers show it. .p7s and .p7m are CMS (PKCS #7) for any file; check them with openssl or here.",
     authorities: "Certificate authorities",
     new_authority: "New CA",
     no_authorities: "No CA yet. Create a CA first, then certificates under it.",
@@ -137,7 +151,7 @@ const signing_en: typeof signing_is = {
     sign: "Sign a document",
     sign_intro: "The document isn't kept; only its name, size and SHA-256 are logged.",
     verify: "Check a signature",
-    verify_intro: "Send the signature (.p7s or .p7m) and, if it's detached, the document itself.",
+    verify_intro: "Send a signed PDF, or the signature (.p7s or .p7m) and, if it's detached, the document itself.",
     log: "Recent signatures",
     no_log: "Nothing signed yet.",
     back: "Back",
@@ -165,9 +179,13 @@ const signing_en: typeof signing_is = {
     csr: "Request (CSR, PEM)",
     certificate: "Certificate",
     document: "Document",
-    signature_file: "Signature (.p7s / .p7m)",
+    signature_file: "Signature (PDF / .p7s / .p7m)",
     format: "Format",
-    formats: { detached: "Detached (.p7s)", attached: "Document inside (.p7m)" },
+    formats: { pdf: "In the PDF", detached: "Detached (.p7s)", attached: "Document inside (.p7m)" },
+    reason: "Reason",
+    reason_hint: "Optional; PDF readers show it, e.g. “Approved”.",
+    location: "Location",
+    location_hint: "Optional, e.g. “Reykjavík”.",
     choose_file: "Choose a file",
     subject: "Subject",
     issuer: "Issuer",
@@ -203,6 +221,8 @@ const signing_en: typeof signing_is = {
     result_revoked_after: "The certificate has been revoked since",
     result_outside_validity: "The certificate wasn't valid at the signing time",
     result_download_content: "Download the document from the signature",
+    result_signature_n: (n: number, of: number) => `Signature ${n} of ${of}`,
+    result_partial: "Doesn't cover the whole document: something was added after it (e.g. another signature).",
     failures: {
         digest_mismatch: "The document doesn't match the signature (changed, or the wrong document)",
         bad_signature: "The signature itself is invalid",
@@ -210,6 +230,7 @@ const signing_en: typeof signing_is = {
         no_content: "No document",
         no_signer: "No signer",
         not_signed_data: "Not a signature",
+        unreadable: "The signature couldn't be read",
     },
     errors: {
         cn: "Enter a name",
@@ -229,6 +250,9 @@ const signing_en: typeof signing_is = {
         not_signed_data: "This isn't a CMS signature",
         needs_document: "The signature is detached; send the document too",
         unreadable: "The signature couldn't be read",
+        not_pdf: "This isn't a PDF; choose .p7s or .p7m for other files",
+        pdf_unsupported: "The signature couldn't be put in this PDF (encrypted or damaged?)",
+        no_pdf_signatures: "No signature was found in the PDF",
     },
 };
 

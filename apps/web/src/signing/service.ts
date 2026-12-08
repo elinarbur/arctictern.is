@@ -18,8 +18,8 @@ import {
     dnEscape,
     generateKeyPair,
     inspectSignedData,
-    issueDocumentSigningCertificate,
     issuedBy,
+    issueDocumentSigningCertificate,
     keyIdOf,
     pemBlocks,
     privateKeyPem,
@@ -29,7 +29,12 @@ import {
     type KeyType,
     type SignerId,
 } from "@arctictern/x509";
+import { pdflibAddPlaceholder } from "@signpdf/placeholder-pdf-lib";
+import { plainAddPlaceholder } from "@signpdf/placeholder-plain";
+import signpdf from "@signpdf/signpdf";
+import { Signer, SUBFILTER_ADOBE_PKCS7_DETACHED } from "@signpdf/utils";
 import { createHash } from "crypto";
+import { PDFDocument } from "pdf-lib";
 
 /**
  * Document signing with CMS (RFC 5652) SignedData: a detached signature (.p7s) next to the document, or the
@@ -37,7 +42,7 @@ import { createHash } from "crypto";
  *
  *   openssl cms -verify -binary -inform DER -in skjal.pdf.p7s -content skjal.pdf -CAfile ca.pem -out /dev/null
  *
- * Not PAdES: the signature isn't inside the PDF, so PDF readers don't show it.
+ * The pdf format puts the signature in the PDF instead (adbe.pkcs7.detached), so PDF readers show it.
  */
 
 /** Key types offered here. Not Ed25519: OpenSSL's CMS code and PDF readers don't verify it. */
@@ -165,27 +170,102 @@ export const csr_public_key = async (pem: string) => {
 
 // ---- Signing ----------------------------------------------------------------------------------------
 
-export type SignFormat = "detached" | "attached";
+/**
+ * detached: a .p7s next to the document. attached: a .p7m with the document inside. pdf: the signature goes into
+ * the PDF itself (adbe.pkcs7.detached, like pyHanko or Acrobat), so PDF readers show it.
+ */
+export type SignFormat = "detached" | "attached" | "pdf";
+
+export class PdfUnsupportedError extends Error {}
+
+/** Whether this looks like a PDF (the header may come after some junk, as readers allow). */
+export const is_pdf = (b: Uint8Array) => Buffer.from(b.subarray(0, 1024)).includes("%PDF-");
+
+/** Room for the CMS in the PDF (bytes; hex doubles it). Two RSA-4096 certificates and a signature fit easily. */
+const PDF_SIGNATURE_LENGTH = 16_384;
+
+export type PdfDetails = { reason: string | null; location: string | null };
+
+const signer_for = async (cert: SigningCertificateRow) => {
+    const pem = cert.private_key ? decrypt(cert.private_key, CERT_KEY_PURPOSE) : null;
+    if (!pem) throw new KeyUnavailableError("certificate key unavailable");
+    return signerFromPem(cert.certificate, pem);
+};
+
+/**
+ * Adds an empty signature field to the PDF. First as an incremental update (keeps earlier signatures valid);
+ * if the plain parser can't read the file (compressed xref streams, for example), pdf-lib rewrites it instead.
+ */
+const add_placeholder = async (
+    pdf: Buffer,
+    opts: { name: string; email: string | null; details: PdfDetails; signingTime: Date },
+) => {
+    const common = {
+        reason: opts.details.reason ?? "",
+        contactInfo: opts.email ?? "",
+        name: opts.name,
+        location: opts.details.location ?? "",
+        signingTime: opts.signingTime,
+        signatureLength: PDF_SIGNATURE_LENGTH,
+        subFilter: SUBFILTER_ADOBE_PKCS7_DETACHED,
+        appName: "Arctic Tern Bakvinnsla",
+    };
+    try {
+        return plainAddPlaceholder({ pdfBuffer: pdf, ...common });
+    } catch {
+        try {
+            const doc = await PDFDocument.load(pdf, { updateMetadata: false });
+            pdflibAddPlaceholder({ pdfDoc: doc, ...common });
+            return Buffer.from(await doc.save({ useObjectStreams: false }));
+        } catch (err) {
+            throw new PdfUnsupportedError(String((err as Error)?.message ?? err));
+        }
+    }
+};
 
 export const sign_document = async (
     cert: SigningCertificateRow,
     authority: SigningAuthorityRow,
     content: Uint8Array,
     format: SignFormat,
+    details: PdfDetails = { reason: null, location: null },
 ) => {
-    const pem = cert.private_key ? decrypt(cert.private_key, CERT_KEY_PURPOSE) : null;
-    if (!pem) throw new KeyUnavailableError("certificate key unavailable");
-    const signer = await signerFromPem(cert.certificate, pem);
-    const der = await createSignedData({
-        signer,
-        content,
-        detached: format === "detached",
-        includeCert: true,
-        extraCerts: [new x509.X509Certificate(authority.certificate)],
-        sid: "issuerSerial",
-        signedAttrs: true,
+    const signer = await signer_for(cert);
+    const cms = (data: Uint8Array, detached: boolean, signingTime?: Date) =>
+        createSignedData({
+            signer,
+            content: data,
+            detached,
+            includeCert: true,
+            extraCerts: [new x509.X509Certificate(authority.certificate)],
+            sid: "issuerSerial",
+            signedAttrs: true,
+            signingTime,
+        });
+
+    if (format !== "pdf") return { output: await cms(content, format === "detached"), sha256: sha256_hex(content) };
+
+    if (!is_pdf(content)) throw new PdfUnsupportedError("not a PDF");
+    // The same time goes in the signature dictionary (/M) and the CMS signingTime.
+    const signingTime = new Date(Math.floor(Date.now() / 1000) * 1000);
+    const with_placeholder = await add_placeholder(Buffer.from(content), {
+        name: cert.common_name,
+        email: cert.email,
+        details,
+        signingTime,
     });
-    return { der, sha256: sha256_hex(content) };
+    class CmsSigner extends Signer {
+        async sign(bytes: Buffer) {
+            return cms(new Uint8Array(bytes), true, signingTime);
+        }
+    }
+    let output: Buffer;
+    try {
+        output = await signpdf.sign(with_placeholder, new CmsSigner(), signingTime);
+    } catch (err) {
+        throw new PdfUnsupportedError(String((err as Error)?.message ?? err));
+    }
+    return { output, sha256: sha256_hex(content) };
 };
 
 // ---- Verifying --------------------------------------------------------------------------------------
@@ -213,31 +293,126 @@ const matches_sid = async (c: x509.X509Certificate, sid: SignerId) =>
         ? (await keyIdOf(c)) === sid.subjectKeyIdentifier
         : strip0(c.serialNumber) === strip0(sid.serial);
 
+/** One signature, checked. */
+export type SignatureCheck = {
+    /** Signature checks out against the signer certificate in the message. */
+    valid: boolean;
+    failure: string | null;
+    signer_subject: string | null;
+    signing_time: Date | null;
+    /** The signer certificate is one issued here. */
+    ours: SigningCertificateRow | null;
+    ours_status: CertificateStatus | null;
+    /** Revoked before the signing time (or revoked, with no signing time). */
+    revoked_at_signing: boolean;
+    /** Was valid (notBefore..notAfter) at the signing time. */
+    in_validity_at_signing: boolean | null;
+    /** One of our CAs issued the signer certificate. */
+    authority: SigningAuthorityRow | null;
+    /** PDF only: the signature covers the whole file (false: something was added after it, e.g. another signature). */
+    covers_whole_file: boolean | null;
+};
+
 export type VerifyReport =
-    | { ok: false; reason: "not_signed_data" | "needs_document" | "unreadable" }
+    | { ok: false; reason: "not_signed_data" | "needs_document" | "unreadable" | "no_pdf_signatures" }
     | {
           ok: true;
-          /** Signature checks out against the signer certificate in the message. */
-          valid: boolean;
-          failure: string | null;
-          signer_subject: string | null;
-          signing_time: Date | null;
+          kind: "cms" | "pdf";
+          signatures: SignatureCheck[];
           document_sha256: string | null;
-          detached: boolean;
-          /** The signer certificate is one issued here. */
-          ours: SigningCertificateRow | null;
-          ours_status: CertificateStatus | null;
-          /** Revoked before the signing time (or revoked, with no signing time). */
-          revoked_at_signing: boolean;
-          /** Was valid (notBefore..notAfter) at the signing time. */
-          in_validity_at_signing: boolean | null;
-          /** One of our CAs issued the signer certificate. */
-          authority: SigningAuthorityRow | null;
-          /** The attached content, to download (attached signatures). */
+          /** The attached content, to download (.p7m). */
           content: Uint8Array | null;
       };
 
+/** Checks one CMS SignedData over `detached` (or its own content). */
+const check_cms = async (der: Uint8Array, detached: Uint8Array | null): Promise<SignatureCheck> => {
+    const info = inspectSignedData(der);
+    let signer_cert: x509.X509Certificate | undefined;
+    const result = await verifySignedData(der, {
+        detachedContent: detached ?? undefined,
+        resolveSigner: async (sid, embedded) => {
+            for (const c of embedded) if (await matches_sid(c, sid)) return (signer_cert = c);
+            return undefined;
+        },
+    });
+    const ours = signer_cert ? await certificate_by_fingerprint(sha256_hex(signer_cert.rawData)) : null;
+    const signing_time = result.valid ? result.signingTime : (info?.signingTime ?? null);
+
+    let authority: SigningAuthorityRow | null = null;
+    if (signer_cert) {
+        for (const a of await list_authorities()) {
+            if (await issuedBy(signer_cert, new x509.X509Certificate(a.certificate))) {
+                authority = a;
+                break;
+            }
+        }
+    }
+    const when = signing_time ?? new Date();
+    return {
+        valid: result.valid,
+        failure: result.valid ? null : result.reason,
+        signer_subject: signer_cert?.subject ?? null,
+        signing_time,
+        ours,
+        ours_status: ours ? certificate_status(ours) : null,
+        revoked_at_signing: !!ours?.revoked_at && (!signing_time || ours.revoked_at <= signing_time),
+        in_validity_at_signing: signer_cert ? signer_cert.notBefore <= when && when <= signer_cert.notAfter : null,
+        authority,
+        covers_whole_file: null,
+    };
+};
+
+/** Length of the DER element at the start of `b` (the /Contents hex is zero-padded after it). */
+const der_length = (b: Buffer) => {
+    if (b.length < 2 || b[0] !== 0x30) return -1;
+    if (!(b[1] & 0x80)) return 2 + b[1];
+    const n = b[1] & 0x7f;
+    let len = 0;
+    for (let i = 0; i < n; i++) len = len * 256 + b[2 + i];
+    return 2 + n + len;
+};
+
+/**
+ * The signatures in a PDF, in file order: each /ByteRange [a b c d] gives the signed bytes (everything except the
+ * gap between a+b and c), and the gap is the /Contents hex string holding the CMS.
+ */
+export const pdf_signatures = (pdf: Buffer) => {
+    const text = pdf.toString("latin1");
+    const found: { der: Buffer; signed: Buffer; covers_whole_file: boolean }[] = [];
+    for (const m of text.matchAll(/\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g)) {
+        const [a, b, c, d] = m.slice(1, 5).map(Number);
+        if (a !== 0 || a + b >= c || c + d > pdf.length) continue;
+        const gap = /^\s*<([0-9a-fA-F\s]*)>\s*$/.exec(pdf.subarray(a + b, c).toString("latin1"));
+        if (!gap) continue;
+        const raw = Buffer.from(gap[1].replace(/\s+/g, ""), "hex");
+        const len = der_length(raw);
+        if (len <= 0 || len > raw.length) continue;
+        found.push({
+            der: raw.subarray(0, len),
+            signed: Buffer.concat([pdf.subarray(a, a + b), pdf.subarray(c, c + d)]),
+            covers_whole_file: c + d === pdf.length,
+        });
+    }
+    return found;
+};
+
 export const verify_document = async (sig_file: Buffer, document: Buffer | null): Promise<VerifyReport> => {
+    // A signed PDF carries its own signatures.
+    const pdf = is_pdf(sig_file) ? sig_file : null;
+    if (pdf) {
+        const sigs = pdf_signatures(pdf);
+        if (!sigs.length) return { ok: false, reason: "no_pdf_signatures" };
+        const signatures: SignatureCheck[] = [];
+        for (const s of sigs) {
+            try {
+                signatures.push({ ...(await check_cms(s.der, s.signed)), covers_whole_file: s.covers_whole_file });
+            } catch {
+                signatures.push({ ...EMPTY_CHECK, failure: "unreadable", covers_whole_file: s.covers_whole_file });
+            }
+        }
+        return { ok: true, kind: "pdf", signatures, document_sha256: sha256_hex(pdf), content: null };
+    }
+
     const der = signature_der(sig_file);
     if (!der) return { ok: false, reason: "unreadable" };
     let info;
@@ -249,43 +424,26 @@ export const verify_document = async (sig_file: Buffer, document: Buffer | null)
     if (!info) return { ok: false, reason: "not_signed_data" };
     if (info.detached && !document) return { ok: false, reason: "needs_document" };
 
-    let signer_cert: x509.X509Certificate | undefined;
-    const result = await verifySignedData(der, {
-        detachedContent: info.detached ? new Uint8Array(document!) : undefined,
-        resolveSigner: async (sid, embedded) => {
-            for (const c of embedded) if (await matches_sid(c, sid)) return (signer_cert = c);
-            return undefined;
-        },
-    });
-
+    const check = await check_cms(der, info.detached ? new Uint8Array(document!) : null);
     const content = info.detached ? document : info.content;
-    const ours = signer_cert ? await certificate_by_fingerprint(sha256_hex(signer_cert.rawData)) : null;
-    const signing_time = result.valid ? result.signingTime : info.signingTime;
-
-    let authority: SigningAuthorityRow | null = null;
-    if (signer_cert) {
-        for (const a of await list_authorities()) {
-            if (await issuedBy(signer_cert, new x509.X509Certificate(a.certificate))) {
-                authority = a;
-                break;
-            }
-        }
-    }
-
-    const when = signing_time ?? new Date();
     return {
         ok: true,
-        valid: result.valid,
-        failure: result.valid ? null : result.reason,
-        signer_subject: signer_cert?.subject ?? null,
-        signing_time,
+        kind: "cms",
+        signatures: [check],
         document_sha256: content ? sha256_hex(content) : null,
-        detached: info.detached,
-        ours,
-        ours_status: ours ? certificate_status(ours) : null,
-        revoked_at_signing: !!ours?.revoked_at && (!signing_time || ours.revoked_at <= signing_time),
-        in_validity_at_signing: signer_cert ? signer_cert.notBefore <= when && when <= signer_cert.notAfter : null,
-        authority,
         content: info.detached ? null : (info.content ?? null),
     };
+};
+
+const EMPTY_CHECK: SignatureCheck = {
+    valid: false,
+    failure: null,
+    signer_subject: null,
+    signing_time: null,
+    ours: null,
+    ours_status: null,
+    revoked_at_signing: false,
+    in_validity_at_signing: null,
+    authority: null,
+    covers_whole_file: null,
 };

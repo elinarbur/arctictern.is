@@ -1,0 +1,13 @@
+diff --git a/dist/plainAddPlaceholder.js b/dist/plainAddPlaceholder.js
+index 63c9552dc82a6eece3e8145de2b13b985cc94921..cf78c93e472a5e96b3110bbe64c406f2e3f9a1e1 100644
+--- a/dist/plainAddPlaceholder.js
++++ b/dist/plainAddPlaceholder.js
+@@ -75,7 +75,7 @@ const plainAddPlaceholder = ({
+       const index = knownIndex != null ? knownIndex : info.xref.maxIndex;
+       addedReferences.set(index, pdf.length + 1); // + 1 new line
+ 
+-      pdf = Buffer.concat([pdf, Buffer.from('\n'), Buffer.from(`${index} 0 obj\n`), Buffer.from(_utils.PDFObject.convert(input)), Buffer.from('\nendobj\n')]);
++      pdf = Buffer.concat([pdf, Buffer.from('\n'), Buffer.from(`${index} 0 obj\n`), Buffer.from(_utils.PDFObject.convert(input), 'binary'), Buffer.from('\nendobj\n')]);
+       return new _utils.PDFKitReferenceMock(info.xref.maxIndex);
+     },
+     page: {

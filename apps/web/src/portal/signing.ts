@@ -5,14 +5,15 @@ import {
     build_dn,
     csr_public_key,
     dn_value,
+    is_pdf,
     is_signing_key_type,
     issue_certificate,
     KeyUnavailableError,
     new_authority,
+    PdfUnsupportedError,
     sign_document,
     SIGNING_KEY_TYPES,
     verify_document,
-    type SignFormat,
     type VerifyReport,
 } from "@/src/signing/service";
 import {
@@ -135,7 +136,7 @@ router.get(
     "/",
     page,
     h(async (req, res) =>
-        render_overview(res, { sign_values: { certificate_id: String(req.query.skilriki ?? ""), format: "detached" } }),
+        render_overview(res, { sign_values: { certificate_id: String(req.query.skilriki ?? ""), format: "pdf" } }),
     ),
 );
 
@@ -335,32 +336,40 @@ router.post(
     files("document"),
     h(async (req, res) => {
         const e = res.locals.t.portal.signing.errors;
+        const format = (["detached", "attached", "pdf"] as const).find((f) => f === text(req, "format")) ?? "detached";
         const values: Values = {
             certificate_id: text(req, "certificate_id", 60),
-            format: text(req, "format") === "attached" ? "attached" : "detached",
+            format,
+            reason: text(req, "reason", 200),
+            location: text(req, "location", 100),
         };
         const errors: Errors = {};
         if (res.locals.upload_error) errors.document = e.upload;
         const doc = file(req, "document");
         if (!doc && !errors.document) errors.document = e.document;
+        if (doc && format === "pdf" && !is_pdf(doc.buffer)) errors.document = e.not_pdf;
         const cert: SigningCertificateRow | null = await get_certificate(values.certificate_id);
         const authority = cert ? await get_authority(cert.authority_id) : null;
         if (!cert || !authority || !can_sign(cert)) errors.certificate_id = e.certificate;
         if (Object.keys(errors).length)
             return render_overview(res, { sign_values: values, sign_errors: errors, status: 400 });
 
-        const format = values.format as SignFormat;
         let signed;
         try {
-            signed = await sign_document(cert!, authority!, new Uint8Array(doc!.buffer), format);
+            signed = await sign_document(cert!, authority!, new Uint8Array(doc!.buffer), format, {
+                reason: values.reason || null,
+                location: values.location || null,
+            });
         } catch (err) {
-            if (err instanceof KeyUnavailableError)
-                return render_overview(res, {
-                    sign_values: values,
-                    sign_errors: { certificate_id: e.key_unavailable },
-                    status: 400,
-                });
-            throw err;
+            const field =
+                err instanceof KeyUnavailableError
+                    ? "certificate_id"
+                    : err instanceof PdfUnsupportedError
+                      ? "document"
+                      : null;
+            if (!field) throw err;
+            const message = field === "certificate_id" ? e.key_unavailable : e.pdf_unsupported;
+            return render_overview(res, { sign_values: values, sign_errors: { [field]: message }, status: 400 });
         }
         const filename = clean_filename(Buffer.from(doc!.originalname, "latin1").toString("utf8"));
         await log_signature({
@@ -372,12 +381,14 @@ router.post(
             signed_by: who(res),
         });
 
-        res.setHeader("Content-Type", format === "detached" ? "application/pkcs7-signature" : "application/pkcs7-mime");
-        res.setHeader(
-            "Content-Disposition",
-            content_disposition(`${filename}.${format === "detached" ? "p7s" : "p7m"}`),
-        );
-        res.send(signed.der);
+        const out = {
+            detached: { type: "application/pkcs7-signature", name: `${filename}.p7s` },
+            attached: { type: "application/pkcs7-mime", name: `${filename}.p7m` },
+            pdf: { type: "application/pdf", name: `${filename.replace(/\.pdf$/i, "")}-undirritad.pdf` },
+        }[format];
+        res.setHeader("Content-Type", out.type);
+        res.setHeader("Content-Disposition", content_disposition(out.name));
+        res.send(signed.output);
     }),
 );
 
@@ -390,8 +401,10 @@ router.post(
     files("signature", "document"),
     h(async (req, res) => {
         const e = res.locals.t.portal.signing.errors;
-        const sig = file(req, "signature");
-        const doc = file(req, "document");
+        // A signed PDF on its own may come in either field.
+        let sig = file(req, "signature");
+        let doc = file(req, "document");
+        if (!sig && doc && is_pdf(doc.buffer)) [sig, doc] = [doc, null];
         if (res.locals.upload_error)
             return render_overview(res, { verify_errors: { signature: e.upload }, status: 400 });
         if (!sig) return render_overview(res, { verify_errors: { signature: e.signature_file }, status: 400 });
