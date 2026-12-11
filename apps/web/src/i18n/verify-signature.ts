@@ -28,7 +28,7 @@ const verify_is = {
         "Við vistum ekki þau skjöl sem eru send inn hér. Á meðan þau eru staðfest geymast þau í skammtímaminni (vinnsluminni) netþjónsins og eru svo hreinsuð þegar ferlinu lýkur.",
     reader_title: "Í PDF-lesara",
     reader: "Hægt er að athuga innsigli og undirritanir í skjölum frá okkur meðal annars í Microsoft Edge og Adobe Acrobat. En ef skjalið hefur ekki verið innsiglað með skilríki sem Auðkenni gefur út þarf að sækja rótarskilríkið fyrir vottunarstöðina og stilla það inn í tölvuna sérstaklega.",
-    ca_download: "Sækja skilríki vottunarstöðva (PEM)",
+    ca_download: "Sækja rótarskilríki (PEM)",
     // Results
     result_title: "Niðurstaða",
     verdict: {
@@ -120,7 +120,7 @@ const verify_en: typeof verify_is = {
         "We do not store documents submitted here. During verification, they are held in the server's working memory (RAM) only, and are cleared when the process is complete.",
     reader_title: "In a PDF reader",
     reader: "Seals and signatures on our documents can also be checked in applications such as Microsoft Edge and Adobe Acrobat. However, if the document was not sealed with a certificate issued by Auðkenni, the root certificate of the certificate authority must be downloaded and installed on the computer separately.",
-    ca_download: "Download the CA certificates (PEM)",
+    ca_download: "Download root certificates (PEM)",
     result_title: "Result",
     verdict: {
         valid: "The signature is valid",
