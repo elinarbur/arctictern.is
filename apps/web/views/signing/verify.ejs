@@ -113,12 +113,6 @@
                         <% }) %>
 
                         <dl class="mt-6 space-y-4">
-                            <% if (result.reference) { %>
-                            <div>
-                                <dt class="text-sm text-black/60"><%= tv.record %></dt>
-                                <dd class="mt-0.5"><%= (seal ? tv.record_match_seal : tv.record_match)(result.reference) %></dd>
-                            </div>
-                            <% } %>
                             <% if (result.sha256) { %>
                             <div>
                                 <dt class="text-sm text-black/60"><%= tv.sha256 %></dt>

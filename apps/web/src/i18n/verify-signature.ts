@@ -71,9 +71,6 @@ const verify_is = {
     cert_status: { active: "Í gildi", revoked: "Afturkölluð", expired: "Útrunnin" } as Record<string, string>,
     cert_unknown: "Óþekkt",
     revoked_at: (when: string) => `Afturkölluð ${when}`,
-    record: "Skráð hjá Arctic Tern",
-    record_match: (ref: string) => `Skjalið er nákvæmlega eins og það var undirritað (tilvísun ${ref}).`,
-    record_match_seal: (ref: string) => `Skjalið er nákvæmlega eins og það var innsiglað (tilvísun ${ref}).`,
     sha256: "SHA-256 fingrafar skjalsins",
     notes: {
         bad: "Skjalinu hefur verið breytt eftir undirritun, eða undirritunin er skemmd.",
@@ -164,9 +161,6 @@ const verify_en: typeof verify_is = {
     cert_status: { active: "Valid", revoked: "Revoked", expired: "Expired" },
     cert_unknown: "Unknown",
     revoked_at: (when: string) => `Revoked ${when}`,
-    record: "On record at Arctic Tern",
-    record_match: (ref: string) => `The document is exactly as it was signed (reference ${ref}).`,
-    record_match_seal: (ref: string) => `The document is exactly as it was sealed (reference ${ref}).`,
     sha256: "SHA-256 fingerprint of the document",
     notes: {
         bad: "The document was changed after signing, or the signature is damaged.",
