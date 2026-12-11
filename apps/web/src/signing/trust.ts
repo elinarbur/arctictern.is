@@ -13,8 +13,9 @@ import { createHash } from "crypto";
  *   signer certificate → intermediate(s) → pinned root
  *
  * The intermediates come from the signature (most signers embed them) or from the bundled copies. A chain is
- * accepted only if each link is signed by the next, each issuer is a CA that may sign certificates, the path
- * length limits hold, and each certificate was valid at the given time.
+ * accepted only if each link is signed by the next, the certificate right under the root is one of the pinned
+ * intermediates, each issuer is a CA that may sign certificates, the path length limits hold, and each
+ * certificate was valid at the given time.
  *
  * Not checked here: revocation (CRL/OCSP) and certificate policies. The page says so.
  */
@@ -31,10 +32,15 @@ export type ChainResult =
     | {
           ok: true;
           anchor: TrustAnchor;
+          /** The pinned intermediate the chain goes through (right under the root). */
+          via: TrustAnchor;
           /** Signer first, root last. */
           chain: x509.X509Certificate[];
       }
-    | { ok: false; reason: "no_path" | "not_valid_at_time" | "not_a_ca" | "path_length" | "key_usage" };
+    | {
+          ok: false;
+          reason: "no_path" | "not_pinned" | "not_valid_at_time" | "not_a_ca" | "path_length" | "key_usage";
+      };
 
 const OID_BASIC_CONSTRAINTS = "2.5.29.19";
 const MAX_DEPTH = 6;
@@ -76,13 +82,15 @@ const same_cert = (a: x509.X509Certificate, b: x509.X509Certificate) =>
     Buffer.from(a.rawData).equals(Buffer.from(b.rawData));
 
 /**
- * Builds a chain from `signer` to one of `anchors`, through `pool` (embedded and bundled intermediates). Checks
- * every certificate in the chain at `when` (the signing time, or now).
+ * Builds a chain from `signer` to one of `anchors`, through `pool` (embedded and bundled intermediates). The
+ * certificate right under the root must be one of `pinned`. Checks every certificate in the chain at `when` (the
+ * signing time, or now).
  */
 export const build_chain = async (
     signer: x509.X509Certificate,
     pool: x509.X509Certificate[],
     anchors: TrustAnchor[],
+    pinned: TrustAnchor[],
     when: Date,
 ): Promise<ChainResult> => {
     if (!anchors.length) return { ok: false, reason: "no_path" };
@@ -100,8 +108,10 @@ export const build_chain = async (
             const root = anchor.certificate;
             if (root.subject !== current.issuer || !(await issuedBy(current, root))) continue;
             const full = [...chain, root];
-            const bad = check_path(full, when);
-            if (!bad) return { ok: true, anchor, chain: full };
+            const under_root = chain[chain.length - 1];
+            const via = chain.length > 1 ? pinned.find((p) => same_cert(p.certificate, under_root)) : undefined;
+            const bad = via ? check_path(full, when) : "not_pinned";
+            if (!bad) return { ok: true, anchor, via: via!, chain: full };
             problem ??= bad;
         }
 
@@ -137,10 +147,7 @@ const check_path = (chain: x509.X509Certificate[], when: Date): Exclude<ChainRes
     return null;
 };
 
-/** The external anchors and bundled intermediates, loaded (and fingerprint-checked) once. */
-let loaded: { roots: TrustAnchor[]; intermediates: x509.X509Certificate[] } | null = null;
+/** The external roots and pinned intermediates, loaded (and fingerprint-checked) once. */
+let loaded: { roots: TrustAnchor[]; intermediates: TrustAnchor[] } | null = null;
 export const external_trust = () =>
-    (loaded ??= {
-        roots: load_pinned(TRUSTED_ROOTS),
-        intermediates: load_pinned(TRUSTED_INTERMEDIATES).map((a) => a.certificate),
-    });
+    (loaded ??= { roots: load_pinned(TRUSTED_ROOTS), intermediates: load_pinned(TRUSTED_INTERMEDIATES) });

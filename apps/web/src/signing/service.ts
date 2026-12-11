@@ -426,7 +426,7 @@ export type SignatureCheck = {
     authority: SigningAuthorityRow | null;
     /**
      * Not ours, but the signer certificate chains up to an external root we trust (src/signing/trust.ts).
-     * `issuer` is the CN of the CA that issued the signer certificate, for example "Fullgilt audkenni 2021".
+     * `issuer` is the pinned intermediate that issued the signer certificate, for example "Fullgilt auðkenni 2021".
      */
     external: { anchor: string; operator: string; issuer: string } | null;
     /** PDF only: the signature covers the whole file (false: something was added after it, e.g. another signature). */
@@ -489,15 +489,9 @@ const check_cms = async (der: Uint8Array, detached: Uint8Array | null): Promise<
     let external: SignatureCheck["external"] = null;
     if (signer_cert && !authority && result.valid) {
         const trust = external_trust();
-        const chain = await build_chain(signer_cert, [...embedded_certs, ...trust.intermediates], trust.roots, when);
-        if (chain.ok) {
-            const issuer = chain.chain[1];
-            external = {
-                anchor: chain.anchor.name,
-                operator: chain.anchor.operator,
-                issuer: dn_value(issuer.subject, "CN") ?? issuer.subject,
-            };
-        }
+        const pool = [...embedded_certs, ...trust.intermediates.map((i) => i.certificate)];
+        const chain = await build_chain(signer_cert, pool, trust.roots, trust.intermediates, when);
+        if (chain.ok) external = { anchor: chain.anchor.name, operator: chain.via.operator, issuer: chain.via.name };
     }
     return {
         valid: result.valid,
