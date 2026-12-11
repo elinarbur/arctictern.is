@@ -17,6 +17,7 @@ import {
     type RuleAction,
     type RuleRow,
 } from "@/src/access/store";
+import { set_form_error_headers } from "@/src/portal/error-headers";
 import { checked, h, list, optional, query, text } from "@/src/portal/forms";
 import { settings_page } from "@/src/portal/settings-nav";
 import { generate_password, hash_password } from "@/src/settings/passwords";
@@ -74,6 +75,7 @@ router.get(
 
 const render_rule = async (res: Response, rule: RuleRow | null, values: Values, errors: Errors = {}) => {
     const [rules, credentials] = await Promise.all([list_rules(), list_credentials()]);
+    set_form_error_headers(res, errors, "access_rule_invalid");
     res.status(Object.keys(errors).length ? 400 : 200).render("portal/settings/access-rule", {
         rule,
         rules: rules.filter((r) => r.id !== rule?.id),
@@ -129,16 +131,20 @@ const read_rule = async (req: Request, res: Response) => {
     const pe = pattern_error(values.pattern as string);
     if (!values.pattern) errors.pattern = e.pattern_empty;
     else if (pe) errors.pattern = e[`pattern_${pe}`];
-    if (values.new_username || values.new_password) {
+    // The form always fills in a generated password, so only a username means "create a login here". An ALLOW rule
+    // takes no logins: its (hidden) login fields are ignored.
+    if (wants_inline_login(values)) {
         if (!USERNAME.test(values.new_username as string)) errors.new_username = e.username;
         if (!values.new_password) errors.new_password = e.password;
     }
     return { values, errors };
 };
 
+const wants_inline_login = (values: Values) => values.action === "AUTH" && !!values.new_username;
+
 const with_inline_login = async (values: Values) => {
     const ids = values.credential_ids as string[];
-    if (!values.new_username) return ids;
+    if (!wants_inline_login(values)) return ids;
     const id = await create_credential({
         name: (values.realm as string) || (values.pattern as string),
         username: values.new_username as string,
@@ -217,6 +223,7 @@ router.post(
 
 const render_login = async (res: Response, login: CredentialRow | null, values: Values, errors: Errors = {}) => {
     const rules = await list_rules();
+    set_form_error_headers(res, errors, "access_login_invalid");
     res.status(Object.keys(errors).length ? 400 : 200).render("portal/settings/access-login", {
         login,
         used_by: login ? rules.filter((r) => r.credential_ids.includes(login.id)) : [],
