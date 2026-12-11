@@ -6,12 +6,14 @@
     const err = (k) => errors[k] ? `<p class="mt-2 text-sm text-red-700" role="alert">${errors[k]}</p>` : "";
     const verdict_style = {
         valid: { box: "border-green-600 bg-green-50", icon: "text-green-700" },
+        trusted: { box: "border-green-600 bg-green-50", icon: "text-green-700" },
         foreign: { box: "border-yellow-500 bg-yellow-50", icon: "text-yellow-700" },
         warning: { box: "border-yellow-500 bg-yellow-50", icon: "text-yellow-700" },
         invalid: { box: "border-red-500 bg-red-50", icon: "text-red-700" },
     };
     const icon = {
         valid: '<path d="m5 12.5 4.5 4.5L19 7.5" />',
+        trusted: '<path d="m5 12.5 4.5 4.5L19 7.5" />',
         foreign: '<path d="M12 7.5v6M12 16.5v.5" />',
         warning: '<path d="M12 7.5v6M12 16.5v.5" />',
         invalid: '<path d="m7 7 10 10M17 7 7 17" />',
@@ -89,7 +91,7 @@
                                 </div>
                                 <div>
                                     <dt class="text-sm text-black/60"><%= tv.authority %></dt>
-                                    <dd class="mt-0.5 <%= s.authority ? '' : 'text-red-700' %>"><%= s.authority ?? tv.not_ours %></dd>
+                                    <dd class="mt-0.5 <%= s.authority ? '' : 'text-red-700' %>"><%= s.authority ?? tv.not_ours %><% if (s.external) { %><span class="block text-sm text-black/60"><%= tv.external_issuer(s.external.operator, s.external.anchor) %></span><% } %></dd>
                                 </div>
                                 <% if (s.certificate) { %>
                                 <div>

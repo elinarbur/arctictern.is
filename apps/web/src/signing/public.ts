@@ -114,6 +114,8 @@ type PublicSignature = {
     qualified: boolean;
     signed_at: Date | null;
     authority: string | null;
+    /** Issued under an external root (Íslandsrót), not by one of our CAs: who runs it and the root's name. */
+    external: { operator: string; anchor: string } | null;
     certificate: "active" | "revoked" | "expired" | null;
     revoked_at: Date | null;
     notes: string[];
@@ -145,18 +147,21 @@ const public_view = (r: SignatureCheck, notes: Record<string, string>, later_cov
             : null,
         qualified: !!r.qualified,
         signed_at: r.signing_time,
-        authority: r.authority ? (dn_value(r.authority.name, "CN") ?? r.authority.name) : null,
+        authority: r.authority ? (dn_value(r.authority.name, "CN") ?? r.authority.name) : (r.external?.issuer ?? null),
+        external: r.external ? { operator: r.external.operator, anchor: r.external.anchor } : null,
         certificate: r.ours_status,
         revoked_at: r.ours?.revoked_at ?? null,
         notes: n,
-        // Valid, from our CA, not revoked before signing, in its validity period. A later signature on top is
-        // fine for the earlier ones (covers_whole_file), so that's a note, not a failure.
-        good: r.valid && !!r.authority && !r.revoked_at_signing && r.in_validity_at_signing !== false,
+        // Valid, from our CA or under a trusted external root, not revoked before signing (as far as we know), in
+        // its validity period. A later signature on top is fine for the earlier ones (covers_whole_file), so
+        // that's a note, not a failure.
+        good: r.valid && (!!r.authority || !!r.external) && !r.revoked_at_signing && r.in_validity_at_signing !== false,
     };
 };
 
 type Result = {
-    verdict: "valid" | "foreign" | "warning" | "invalid";
+    /** valid: ours. trusted: issued under an external root (Íslandsrót); revocation not checked. */
+    verdict: "valid" | "trusted" | "foreign" | "warning" | "invalid";
     /** "seal" when the file is one sealed in Bakvinnsla (Rafrænt innsigli): worded for a seal, no person. */
     kind: "signature" | "seal";
     signatures: PublicSignature[];
@@ -239,7 +244,9 @@ router.post(
             const verdict: Result["verdict"] = signatures.some((s) => !s.valid)
                 ? "invalid"
                 : signatures.every((s) => s.good && !s.notes.length)
-                  ? "valid"
+                  ? signatures.some((s) => s.external)
+                      ? "trusted"
+                      : "valid"
                   : signatures.some((s) => !s.authority)
                     ? "foreign"
                     : "warning";

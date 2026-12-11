@@ -18,6 +18,7 @@ import {
     type SigningAuthorityRow,
     type SigningCertificateRow,
 } from "@/src/signing/store";
+import { build_chain, external_trust } from "@/src/signing/trust";
 import {
     checkCsr,
     createAuthority,
@@ -423,6 +424,11 @@ export type SignatureCheck = {
     in_validity_at_signing: boolean | null;
     /** One of our CAs issued the signer certificate. */
     authority: SigningAuthorityRow | null;
+    /**
+     * Not ours, but the signer certificate chains up to an external root we trust (src/signing/trust.ts).
+     * `issuer` is the CN of the CA that issued the signer certificate, for example "Fullgilt audkenni 2021".
+     */
+    external: { anchor: string; operator: string; issuer: string } | null;
     /** PDF only: the signature covers the whole file (false: something was added after it, e.g. another signature). */
     covers_whole_file: boolean | null;
     /**
@@ -456,9 +462,11 @@ export type VerifyReport =
 const check_cms = async (der: Uint8Array, detached: Uint8Array | null): Promise<SignatureCheck> => {
     const info = inspectSignedData(der);
     let signer_cert: x509.X509Certificate | undefined;
+    let embedded_certs: x509.X509Certificate[] = [];
     const result = await verifySignedData(der, {
         detachedContent: detached ?? undefined,
         resolveSigner: async (sid, embedded) => {
+            embedded_certs = embedded;
             for (const c of embedded) if (await matches_sid(c, sid)) return (signer_cert = c);
             return undefined;
         },
@@ -476,6 +484,21 @@ const check_cms = async (der: Uint8Array, detached: Uint8Array | null): Promise<
         }
     }
     const when = signing_time ?? new Date();
+
+    // Not one of ours: try the external roots (Íslandsrót). Only for a signature that checks out.
+    let external: SignatureCheck["external"] = null;
+    if (signer_cert && !authority && result.valid) {
+        const trust = external_trust();
+        const chain = await build_chain(signer_cert, [...embedded_certs, ...trust.intermediates], trust.roots, when);
+        if (chain.ok) {
+            const issuer = chain.chain[1];
+            external = {
+                anchor: chain.anchor.name,
+                operator: chain.anchor.operator,
+                issuer: dn_value(issuer.subject, "CN") ?? issuer.subject,
+            };
+        }
+    }
     return {
         valid: result.valid,
         failure: result.valid ? null : result.reason,
@@ -486,6 +509,7 @@ const check_cms = async (der: Uint8Array, detached: Uint8Array | null): Promise<
         revoked_at_signing: !!ours?.revoked_at && (!signing_time || ours.revoked_at <= signing_time),
         in_validity_at_signing: signer_cert ? signer_cert.notBefore <= when && when <= signer_cert.notAfter : null,
         authority,
+        external,
         covers_whole_file: null,
         qualified: signer_cert ? claims_qualified(signer_cert) : null,
     };
@@ -574,6 +598,7 @@ const EMPTY_CHECK: SignatureCheck = {
     revoked_at_signing: false,
     in_validity_at_signing: null,
     authority: null,
+    external: null,
     covers_whole_file: null,
     qualified: null,
 };

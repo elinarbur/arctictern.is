@@ -34,9 +34,12 @@ const verify_is = {
     verdict: {
         valid: "Undirritunin er gild",
         valid_text: "Skjalið var undirritað með skilríkjum frá Arctic Tern og hefur ekki verið breytt síðan.",
+        trusted: "Undirritunin er gild",
+        trusted_text:
+            "Skjalið var undirritað með skilríkjum sem Auðkenni gaf út undir Íslandsrót og hefur ekki verið breytt síðan. Ekki er athugað hér hvort skilríkin hafi verið afturkölluð.",
         foreign: "Undirritunin stenst, en er ekki frá Arctic Tern",
         foreign_text:
-            "Skjalinu hefur ekki verið breytt eftir undirritun, en skilríkin voru ekki gefin út af vottunarstöð Arctic Tern. Við getum ekki staðfest hver undirritaði.",
+            "Skjalinu hefur ekki verið breytt eftir undirritun, en skilríkin voru hvorki gefin út af Arctic Tern né Auðkenni (undir Íslandsrót). Við getum ekki staðfest hver undirritaði.",
         warning: "Undirritunin stenst, með athugasemdum",
         warning_text: "Sjá athugasemdir við undirritunina hér fyrir neðan.",
         invalid: "Undirritunin er ógild",
@@ -68,6 +71,7 @@ const verify_is = {
     signed_at: "Undirritað",
     authority: "Vottunarstöð",
     not_ours: "Ekki vottunarstöð Arctic Tern",
+    external_issuer: (operator: string, anchor: string) => `${operator}, undir ${anchor}`,
     certificate: "Skilríki",
     cert_status: { active: "Í gildi", revoked: "Afturkölluð", expired: "Útrunnin" } as Record<string, string>,
     cert_unknown: "Óþekkt",
@@ -125,9 +129,12 @@ const verify_en: typeof verify_is = {
     verdict: {
         valid: "The signature is valid",
         valid_text: "The document was signed with a certificate from Arctic Tern and hasn't been changed since.",
+        trusted: "The signature is valid",
+        trusted_text:
+            "The document was signed with a certificate issued by Auðkenni under Íslandsrót and hasn't been changed since. Whether the certificate has been revoked isn't checked here.",
         foreign: "The signature checks out, but isn't from Arctic Tern",
         foreign_text:
-            "The document hasn't changed since it was signed, but the certificate wasn't issued by Arctic Tern's certificate authority. We can't confirm who signed it.",
+            "The document hasn't changed since it was signed, but the certificate wasn't issued by Arctic Tern or by Auðkenni (under Íslandsrót). We can't confirm who signed it.",
         warning: "The signature checks out, with notes",
         warning_text: "See the notes on the signature below.",
         invalid: "The signature is not valid",
@@ -158,6 +165,7 @@ const verify_en: typeof verify_is = {
     signed_at: "Signed",
     authority: "Certificate authority",
     not_ours: "Not an Arctic Tern certificate authority",
+    external_issuer: (operator: string, anchor: string) => `${operator}, under ${anchor}`,
     certificate: "Certificate",
     cert_status: { active: "Valid", revoked: "Revoked", expired: "Expired" },
     cert_unknown: "Unknown",
