@@ -6,7 +6,7 @@ const verify_is = {
         "Staðfestu rafræna undirritun á skjali frá Arctic Tern: hver undirritaði, hvenær, og hvort skjalinu hafi verið breytt síðan.",
     title: "Staðfesting skjala",
     subtitle:
-        "Athugaðu hvort rafræn undirritun á skjali sé gild, hver undirritaði það og hvort því hafi verið breytt eftir undirritun.",
+        "Hér má ganga úr skugga um að innsiglað eða undirritað skjal hafi komið frá Arctic Tern en ekki öðrum aðila.",
     form_title: "Veldu skjal",
     form_intro: "Veldu undirritaða PDF-skjalið. Ef undirritunin er í sérskrá (.p7s), veldu hana og skjalið sjálft.",
     document: "Undirritað skjal",
@@ -96,8 +96,7 @@ const verify_en: typeof verify_is = {
     html_description:
         "Verify an electronic signature on a document from Arctic Tern: who signed it, when, and whether the document has changed since.",
     title: "Document verification",
-    subtitle:
-        "Check whether an electronic signature on a document is valid, who signed it, and whether the document was changed after signing.",
+    subtitle: "Verify that a sealed or signed document was issued by Arctic Tern and not by another party.",
     form_title: "Choose a document",
     form_intro:
         "Choose the signed PDF. If the signature is in a separate file (.p7s), choose it and the document itself.",
