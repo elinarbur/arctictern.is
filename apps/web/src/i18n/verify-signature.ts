@@ -23,10 +23,11 @@ const verify_is = {
         "Ef rafræna innsiglið er órofið eru skilríkin sem notuð voru til innsiglunar athuguð, og staðfest hvort Arctic Tern eða Auðkenni hafi gefið þau út.",
         "Í flestum þeim skjölum sem Arctic Tern innsiglar rafrænt er að finna upplýsingasíðu þess efnis sem vísar einnig hingað til að einfalda staðfestingu.",
     ],
-    privacy_title: "Skjalið er ekki geymt",
-    privacy: "Skjalið er aðeins lesið á meðan athugunin fer fram. Það er hvorki geymt né skráð.",
+    privacy_title: "Varðandi viðkvæm gögn",
+    privacy:
+        "Við vistum ekki þau skjöl sem eru send inn hér. Á meðan þau eru staðfest geymast þau í skammtímaminni (vinnsluminni) netþjónsins og eru svo hreinsuð þegar ferlinu lýkur.",
     reader_title: "Í PDF-lesara",
-    reader: "Undirritunin sést líka í Adobe Acrobat og Microsoft Edge. Þeir þekkja ekki vottunarstöð Arctic Tern sjálfkrafa; til að treysta henni má bæta skilríkjum hennar við sem traustum.",
+    reader: "Hægt er að athuga innsigli og undirritanir í skjölum frá okkur meðal annars í Microsoft Edge og Adobe Acrobat. En ef skjalið hefur ekki verið innsiglað með skilríki sem Auðkenni gefur út þarf að sækja rótarskilríkið fyrir vottunarstöðina og stilla það inn í tölvuna sérstaklega.",
     ca_download: "Sækja skilríki vottunarstöðva (PEM)",
     // Results
     result_title: "Niðurstaða",
@@ -114,10 +115,11 @@ const verify_en: typeof verify_is = {
         "If the electronic seal is intact, the certificate used to apply it is checked to confirm whether it was issued by Arctic Tern or Auðkenni.",
         "Most documents electronically sealed by Arctic Tern contain an information page to that effect, which also links here to simplify verification.",
     ],
-    privacy_title: "The document isn't kept",
-    privacy: "The document is only read while it's checked. It isn't stored or logged.",
+    privacy_title: "Regarding sensitive data",
+    privacy:
+        "We do not store documents submitted here. During verification, they are held in the server's working memory (RAM) only, and are cleared when the process is complete.",
     reader_title: "In a PDF reader",
-    reader: "Adobe Acrobat and Microsoft Edge show the signature too. They don't know Arctic Tern's certificate authority by default; to trust it, add its certificate as trusted.",
+    reader: "Seals and signatures on our documents can also be checked in applications such as Microsoft Edge and Adobe Acrobat. However, if the document was not sealed with a certificate issued by Auðkenni, the root certificate of the certificate authority must be downloaded and installed on the computer separately.",
     ca_download: "Download the CA certificates (PEM)",
     result_title: "Result",
     verdict: {
