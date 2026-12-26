@@ -14,10 +14,20 @@ export const LOCALE_INFO: Record<Locale, { name: string; flag: string }> = {
 
 const DICTIONARIES: Record<Locale, Dictionary> = { is, en };
 
-/** Prefix a site-relative path with the locale segment, e.g. ("/thjonusta", "en") -> "/en/thjonusta". */
+/** Paths with their own English address, without the /en prefix. */
+const ENGLISH_PATHS: Record<string, string> = { "/leyndarmal": "/secret" };
+
+/**
+ * Prefix a site-relative path with the locale segment, e.g. ("/thjonusta", "en") -> "/en/thjonusta".
+ * A path in ENGLISH_PATHS gets its English address, e.g. ("/leyndarmal/abc", "en") -> "/secret/abc".
+ */
 export const localize_path = (path: string, locale: Locale): string => {
     if (locale === DEFAULT_LOCALE) {
         return path;
+    }
+
+    for (const [from, to] of Object.entries(ENGLISH_PATHS)) {
+        if (path === from || path.startsWith(`${from}/`)) return to + path.slice(from.length);
     }
 
     return path === "/" ? `/${locale}` : `/${locale}${path}`;

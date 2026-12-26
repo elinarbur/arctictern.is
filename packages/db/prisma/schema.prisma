@@ -962,7 +962,7 @@ enum SecretDirection {
   SHARE
 }
 
-/// A secret link: /leyndarmal/<token>.
+/// A secret link: /leyndarmal/<token> (in English /secret/<token>).
 model SecretLink {
   /// "secret_…"
   id               String          @id

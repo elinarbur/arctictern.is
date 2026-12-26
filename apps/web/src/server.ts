@@ -75,6 +75,9 @@ const links_limit = [
 ];
 app.use("/en/senda", links_limit, with_locale("en"), upload_public_router);
 app.use("/senda", links_limit, with_locale("is"), upload_public_router);
+app.use("/secret", links_limit, with_locale("en"), secret_public_router);
+// The old English address. The browser keeps the key after the "#" when it follows the redirect.
+app.get("/en/leyndarmal/:token", links_limit, (req: Request, res: Response) => res.redirect(301, `/secret/${encodeURIComponent(String(req.params.token))}`));
 app.use("/en/leyndarmal", links_limit, with_locale("en"), secret_public_router);
 app.use("/leyndarmal", links_limit, with_locale("is"), secret_public_router);
 

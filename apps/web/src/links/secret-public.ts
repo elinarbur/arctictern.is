@@ -6,8 +6,8 @@ import express, { NextFunction, Request, Response } from "express";
 import * as openpgp from "openpgp";
 
 /**
- * The public side of secret links, /leyndarmal/<token> (and /en/leyndarmal/<token>). Mounted before the body
- * parsers, like upload links.
+ * The public side of secret links, /leyndarmal/<token> (in English /secret/<token>, see localize_path).
+ * Mounted before the body parsers, like upload links.
  *
  * REQUEST (someone sends us a secret):
  *   GET  /leyndarmal/<token>             the page; static/js/secret-link.js encrypts to the link's key in the browser
@@ -60,7 +60,7 @@ const render = async (req: Request, res: Response, opts: { password_error?: stri
         form_error: opts.form_error ?? null,
         sent: !!opts.sent,
         base: `/leyndarmal/${link.token}`,
-        public_url: `${req.protocol}://${req.get("host")}/leyndarmal/${link.token}`,
+        public_url: `${req.protocol}://${req.get("host")}${res.locals.url(`/leyndarmal/${link.token}`)}`,
         max_bytes: MAX_SECRET_BYTES,
         fingerprint: link.direction === "REQUEST" && link.public_key ? (await key_info(link.public_key)).fingerprint : null,
     });
@@ -178,7 +178,7 @@ router.post("/:token/opna", load, async (req, res, next) => {
         if (secret_status(link) !== "ready") return reply(res, 410, "gone", ts.gone);
         const view = await take_view(link.id);
         if (!view) return reply(res, 410, "gone", ts.gone);
-        res.json({ ciphertext: view.ciphertext, views_left: view.views_left, note: view.views_left ? ts.shown_more(view.views_left) : ts.shown_last });
+        res.json({ ciphertext: view.ciphertext, views_left: view.views_left, note: view.views_left ? ts.shown_more(view.views_left) : null });
     } catch (err) {
         next(err);
     }

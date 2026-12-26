@@ -1,4 +1,4 @@
-/** Text for the public pages of upload links (/senda) and secret links (/leyndarmal); `links` in is.ts / en.ts. */
+/** Text for the public pages of upload links (/senda) and secret links (/leyndarmal, in English /secret); `links` in is.ts / en.ts. */
 
 const fmt_bytes_is = (n: number) => fmt_bytes(n, "is-IS");
 const fmt_bytes_en = (n: number) => fmt_bytes(n, "en-GB");
@@ -30,7 +30,7 @@ const links_is = {
         download_key: "Sækja lykil (.asc)",
         missing_title: "Hlekkur fannst ekki",
         missing: "Þessi hlekkur er ekki til, eða honum hefur verið eytt. Hafðu samband við þann sem sendi þér hann.",
-        contact: "Spurningar? arctictern@arctictern.is · 571 5560",
+        phone: "571 5560",
     },
     upload: {
         html_title: "Senda skrár",
@@ -87,9 +87,8 @@ const links_is = {
         received: "Leyndarmálið er komið til skila. Takk!",
         open: "Sýna leyndarmál",
         opening: "Opna…",
-        views: (n: number) => (n === 1 ? "Eyðist um leið og það er opnað: afritaðu það strax." : `Hægt að opna ${n} sinnum enn, svo eyðist það.`),
-        share_note: "Afkóðað í vafranum þínum: lykillinn er bara í hlekknum (á eftir #) og fer aldrei til okkar.",
-        shown_last: "Þessu hefur nú verið eytt hjá okkur. Afritaðu það ef þú þarft það áfram.",
+        views: (n: number) => (n === 1 ? "Geymdu leyndarmálið strax á öruggum stað, því að það eyðist af netþjónum okkar um leið og þú opnar það." : `Þú getur opnað leyndarmálið ${n} sinnum í viðbót áður en það eyðist af netþjónum okkar.`),
+        share_note: "Afkóðað í vafranum þínum með lyklinum í hlekknum.",
         shown_more: (n: number) => (n === 1 ? "Hægt að opna einu sinni enn." : `Hægt að opna ${n} sinnum enn.`),
         no_key: "Hlekkurinn er ekki heill: lykilinn vantar (allt á eftir #). Afritaðu allan hlekkinn.",
         bad_key: "Ekki tókst að afkóða. Er hlekkurinn heill?",
@@ -130,7 +129,7 @@ const links_en: typeof links_is = {
         download_key: "Download key (.asc)",
         missing_title: "Link not found",
         missing: "This link doesn't exist, or it has been deleted. Contact whoever sent it to you.",
-        contact: "Questions? arctictern@arctictern.is · +354 571 5560",
+        phone: "+354 571 5560",
     },
     upload: {
         html_title: "Send files",
@@ -187,9 +186,8 @@ const links_en: typeof links_is = {
         received: "The secret has arrived. Thank you!",
         open: "Show secret",
         opening: "Opening…",
-        views: (n: number) => (n === 1 ? "Destroyed as soon as it's opened: copy it right away." : `Can be opened ${n} more times, then it's destroyed.`),
-        share_note: "Decrypted in your browser: the key is only in the link (after the #) and never reaches us.",
-        shown_last: "It has now been deleted on our side. Copy it if you still need it.",
+        views: (n: number) => (n === 1 ? "Take care to store the secret somewhere safe right away, as it will be destroyed from our servers once you access it." : `You can access this secret ${n} more times before it is destroyed from our servers.`),
+        share_note: "Decrypted in your browser with the key in your link.",
         shown_more: (n: number) => (n === 1 ? "Can be opened once more." : `Can be opened ${n} more times.`),
         no_key: "The link is incomplete: the key (everything after #) is missing. Copy the whole link.",
         bad_key: "It couldn't be decrypted. Is the link complete?",

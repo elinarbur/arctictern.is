@@ -1,4 +1,4 @@
-// Secret links (/leyndarmal/<token>, views/links/secret.ejs; endpoints in src/links/secret-public.ts).
+// Secret links (/leyndarmal/<token>, in English /secret/<token>; views/links/secret.ejs; endpoints in src/links/secret-public.ts).
 //
 // REQUEST: the secret is encrypted with openpgp.js to the link's public key and only the OpenPGP message is
 // posted. (Without JavaScript the form posts the plain text, and the server encrypts it on arrival.)

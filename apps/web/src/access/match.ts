@@ -81,6 +81,7 @@ export const BUILT_IN_EXEMPT = [
     { pattern: "/hook/*", why: "hook" },
     { pattern: "/senda/*", why: "upload" },
     { pattern: "/leyndarmal/*", why: "secret" },
+    { pattern: "/secret/*", why: "secret" },
     { pattern: "/public/static/*", why: "static" },
     { pattern: "/health", why: "health" },
 ] as const;
