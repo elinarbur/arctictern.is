@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, localize_path, type Locale } from "@/src/i18n";
 import { decrypt_stream, decrypt_text, key_info, make_link_key, parse_public_key } from "@/src/links/pgp";
 import { storage } from "@/src/links/storage";
 import {
@@ -293,7 +294,7 @@ const secrets_base = (res: Response) => `${res.locals.portal_root}/verkfaeri/ley
 
 secrets.use((req, res, next) => {
     res.locals.secrets_base = secrets_base(res);
-    res.locals.secret_url = (token: string) => `${res.locals.public_url}/leyndarmal/${token}`;
+    res.locals.secret_url = (token: string, locale: Locale = DEFAULT_LOCALE) => `${res.locals.public_url}${localize_path(`/leyndarmal/${token}`, locale)}`;
     next();
 });
 
