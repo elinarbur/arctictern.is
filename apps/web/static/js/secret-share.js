@@ -40,6 +40,8 @@
                 area.value = "";
             }
             form.dataset.ready = "1";
+            // The browser ignores requestSubmit() until the first submit event ends. Chromium can finish the encryption before that.
+            await new Promise((resolve) => setTimeout(resolve));
             form.requestSubmit(form.querySelector('button[type="submit"]') ?? undefined);
         },
         true,
@@ -60,7 +62,8 @@
             const url = `${block.dataset.shareLink}#${key}`;
             const area = block.querySelector("textarea");
             area.value = url;
-            block.querySelector("[data-copy]")?.setAttribute("data-copy", url);
+            // The Icelandic and the English link, each with the key.
+            for (const b of block.querySelectorAll("[data-copy]")) b.setAttribute("data-copy", `${b.getAttribute("data-copy")}#${key}`);
             block.querySelector("[data-share-ready]")?.removeAttribute("hidden");
             // Don't leave the ref in the address bar: reloading wouldn't find the key anyway.
             history.replaceState(history.state, "", location.pathname);
