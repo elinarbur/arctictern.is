@@ -64,6 +64,8 @@ export const en: Dictionary = {
         operations: "Operation of computer systems of every shape and size",
         consulting: "We fill in the gaps where you need us, and everyone saves",
         networking: "Design, installation, operation, and maintenance of networks at any scale",
+        animation_pause: "Pause animation",
+        animation_play: "Play animation",
     },
     about: {
         html_title: "About us",

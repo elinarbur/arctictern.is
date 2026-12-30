@@ -40,6 +40,16 @@
                         </div>
                     </div>
                 </div>
+
+                <%# Pause/play for the searchlight, an icon button above everything; floodlight.js shows it and sets the icon, label and tooltip %>
+                <button
+                    type="button"
+                    hidden
+                    data-floodlight-toggle
+                    data-label-pause="<%= t.home.animation_pause %>"
+                    data-label-play="<%= t.home.animation_play %>"
+                    class="hidden lg:grid place-items-center absolute bottom-4 right-4 z-30 size-7 bg-yellow-300 text-black/50 hover:text-black transition duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+                ></button>
             </section>
 
             <section class="w-full max-w-7xl mx-auto px-8 py-16">

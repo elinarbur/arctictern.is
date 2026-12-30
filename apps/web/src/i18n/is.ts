@@ -63,6 +63,8 @@ export const is = {
         operations: "Rekstur tölvukerfa af öllum stærðum og gerðum",
         consulting: "Við aðstoðum þig þar sem vantar upp í, og allir spara",
         networking: "Hönnun, uppsetning, rekstur, og viðhald tölvuneta á öllum skala",
+        animation_pause: "Gera hlé á hreyfimynd",
+        animation_play: "Spila hreyfimynd",
     },
     about: {
         html_title: "Um okkur",

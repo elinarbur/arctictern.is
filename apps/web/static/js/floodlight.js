@@ -288,12 +288,31 @@
 
     const draw = (aim, time) => (pre.innerHTML = to_html(render(cols, rows, aspect, aim, time, behind_text)));
 
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const draw_still = () => measure() && draw([cols * 0.35, rows * aspect * 0.7], 0);
-        draw_still();
-        addEventListener("resize", draw_still);
-        return;
+    // Paused: the loop stops and the lamp rests aimed at the open space between the text and the lamp.
+    // Remembered between visits; with reduced motion it starts paused.
+    const neutral = () => [cols * 0.62, rows * aspect * 0.74];
+    const STORE = "floodlight-paused";
+    let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    try {
+        const stored = localStorage.getItem(STORE);
+        if (stored !== null) paused = stored === "1";
+    } catch {} // storage can be off
+
+    const toggle = hero.querySelector("[data-floodlight-toggle]");
+    const ICON_PAUSE = '<svg viewBox="0 0 16 16" class="size-3" fill="currentColor"><rect x="3" y="2" width="3.5" height="12"/><rect x="9.5" y="2" width="3.5" height="12"/></svg>';
+    const ICON_PLAY = '<svg viewBox="0 0 16 16" class="size-3" fill="currentColor"><path d="M4 2l10 6-10 6z"/></svg>';
+    const show_state = () => {
+        if (!toggle) return;
+        const label = paused ? toggle.dataset.labelPlay : toggle.dataset.labelPause;
+        toggle.innerHTML = paused ? ICON_PLAY : ICON_PAUSE;
+        toggle.setAttribute("aria-label", label);
+        toggle.title = label; // the tooltip
+    };
+    if (toggle) {
+        toggle.hidden = false; // only useful with the script running, so the page ships it hidden
+        show_state();
     }
+
     measure();
 
     let cursor = null;
@@ -304,28 +323,54 @@
         last_move = performance.now();
     });
     hero.addEventListener("pointerleave", () => (cursor = null));
-    const on_resize = () => measure() || pre.replaceChildren();
-    addEventListener("resize", on_resize);
-
     let visible = true;
     new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(pre);
 
-    let aim = wander(cols, rows, aspect, performance.now() / 1000);
-    let drawn = performance.now();
+    let aim = paused ? neutral() : wander(cols, rows, aspect, performance.now() / 1000);
+    let drawn = 0;
+    let running = false;
+
     const tick = (now) => {
         if (!pre.isConnected) return removeEventListener("resize", on_resize); // navigated away (htmx boost)
-        requestAnimationFrame(tick);
-        if (now - drawn < 33) return; // about 30 fps is plenty
+        if (now - drawn < 33) return requestAnimationFrame(tick); // about 30 fps is plenty
         const dt = Math.min(0.1, (now - drawn) / 1000);
         drawn = now;
-        if (!visible || document.hidden || !cols) return;
+        if (!visible || document.hidden || !cols) return requestAnimationFrame(tick);
 
         const time = now / 1000;
-        const following = cursor !== null && now - last_move < 2500;
-        const target = following ? cursor : wander(cols, rows, aspect, time);
-        const ease = 1 - Math.exp(-dt * (following ? 7 : 1.5));
+        const following = !paused && cursor !== null && now - last_move < 2500;
+        const target = paused ? neutral() : following ? cursor : wander(cols, rows, aspect, time);
+        const ease = 1 - Math.exp(-dt * (paused ? 3 : following ? 7 : 1.5));
         aim = [aim[0] + (target[0] - aim[0]) * ease, aim[1] + (target[1] - aim[1]) * ease];
         draw(aim, time);
+
+        // Once paused and settled, stop the loop: nothing runs until play
+        if (paused && Math.hypot(target[0] - aim[0], target[1] - aim[1]) < 0.3) return (running = false);
+        requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
+    const start = () => {
+        if (running) return;
+        running = true;
+        drawn = performance.now() - 33;
+        requestAnimationFrame(tick);
+    };
+
+    const on_resize = () => {
+        if (!measure()) return pre.replaceChildren();
+        if (paused && !running) draw((aim = neutral()), 0); // the still frame, redrawn for the new size
+    };
+    addEventListener("resize", on_resize);
+
+    toggle?.addEventListener("click", () => {
+        paused = !paused;
+        try {
+            localStorage.setItem(STORE, paused ? "1" : "0");
+        } catch {}
+        show_state();
+        start(); // playing: runs on; pausing: eases to the neutral aim, then stops
+    });
+
+    if (paused) {
+        if (cols) draw(aim, 0);
+    } else start();
 })();
