@@ -13,7 +13,7 @@
         "data"
     ],
     "scripts": {
-        "start": "nodemon --watch src --watch ../../packages/db/dist --ext ts,js,json --exec \"ts-node -r tsconfig-paths/register\" src/server.ts",
+        "start": "nodemon --watch src --watch ../../packages/db/dist --watch ../../packages/x509/dist --ext ts,js,json --exec \"ts-node -r tsconfig-paths/register\" src/server.ts",
         "tw": "tailwindcss -i ./static/css/tw.css -o ./static/css/tw.min.css --watch",
         "dev": "concurrently \"npm:start\" \"npm:tw\"",
         "build": "tsc && copyfiles \"views/**/*\" \"static/**/*\" \"webroot/**/*\" \"users/**/*\" \".build\"",

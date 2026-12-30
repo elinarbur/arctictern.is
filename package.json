@@ -4,10 +4,10 @@
     "private": true,
     "description": "Arctic Tern monorepo: apps/* (deployable services) and packages/* (shared code)",
     "scripts": {
-        "dev": "pnpm --filter @arctictern/db build && pnpm --filter @arctictern/web dev",
+        "dev": "pnpm --filter @arctictern/db --filter @arctictern/x509 build && pnpm --filter @arctictern/web dev",
         "dev:auth": "pnpm --filter @arctictern/auth dev",
         "build": "pnpm -r build",
-        "typecheck": "pnpm --filter @arctictern/db build && pnpm -r typecheck",
+        "typecheck": "pnpm --filter @arctictern/db --filter @arctictern/x509 build && pnpm -r typecheck",
         "db:generate": "pnpm --filter @arctictern/db generate",
         "db:migrate": "pnpm --filter @arctictern/db migrate",
         "db:deploy": "pnpm --filter @arctictern/db deploy",
