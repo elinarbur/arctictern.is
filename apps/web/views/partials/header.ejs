@@ -1,5 +1,5 @@
 <% const has_waves = typeof waves === "string" && waves; %>
-<section class="bg-yellow-300 <%= has_waves ? 'relative isolate' : '' %>">
+<section class="bg-yellow-300 at--overscroll-top <%= has_waves ? 'relative isolate' : '' %>">
     <% if (has_waves) { %>
     <%# Decoration (thin lines, like the evidence page on signed documents): behind everything, clipped to the header. %>
     <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true"><%- waves %></div>

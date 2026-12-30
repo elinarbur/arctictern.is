@@ -36,6 +36,29 @@
     background-size: 100% 100%;
 }
 
+/* Overscroll (rubber-banding in Safari, Firefox and others) shows the canvas, which is painted with <html>'s
+   background. On pages with the yellow top section and footer, the canvas carries them on: yellow above and
+   below, and sideways a band for each part of the page, repeating forever. --at-top-end (the top section's
+   bottom) and --at-bottom-h (the footer's height) are kept up to date by static/js/overscroll.js; without it the
+   sides stay white. Nothing reaches outside the page, so scrolling and full-page screenshots are unchanged. */
+html:has(.at--overscroll-bottom) {
+    --at-top-end: 0px;
+    --at-bottom-h: 0px;
+    background-color: var(--color-yellow-300);
+    background-image: linear-gradient(
+        to bottom,
+        var(--color-yellow-300) var(--at-top-end),
+        var(--color-white) var(--at-top-end),
+        var(--color-white) calc(100% - var(--at-bottom-h)),
+        var(--color-yellow-300) calc(100% - var(--at-bottom-h))
+    );
+    background-repeat: repeat-x;
+
+    & body {
+        background-color: var(--color-white);
+    }
+}
+
 /* Rendered markdown (user sites, /~name/). Matches the text-lg / leading-8 look of the content pages. */
 .at--prose {
     font-size: var(--text-lg);

@@ -2253,6 +2253,16 @@
 .at--custom-link:hover, .group:has(.at--custom-link):is(:hover) .at--custom-link {
   background-size: 100% 100%;
 }
+html:has(.at--overscroll-bottom) {
+  --at-top-end: 0px;
+  --at-bottom-h: 0px;
+  background-color: var(--color-yellow-300);
+  background-image: linear-gradient( to bottom, var(--color-yellow-300) var(--at-top-end), var(--color-white) var(--at-top-end), var(--color-white) calc(100% - var(--at-bottom-h)), var(--color-yellow-300) calc(100% - var(--at-bottom-h)) );
+  background-repeat: repeat-x;
+  & body {
+    background-color: var(--color-white);
+  }
+}
 .at--prose {
   font-size: var(--text-lg);
   line-height: calc(var(--spacing) * 8);
