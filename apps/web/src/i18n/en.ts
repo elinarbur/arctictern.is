@@ -58,7 +58,7 @@ export const en: Dictionary = {
         html_title: "Home",
         title: "We're a fog light for cloudy problems",
         subtitle:
-            "We design, build, and operate robust computer systems that just work. Built on decades of deep, cross-disciplinary experience with computer systems.",
+            "We design, install, and maintain electrical systems that just work, with decades of experience built on deep knowledge of electrical and computer systems.",
         our_services: "Our services",
         software: "Development of technical infrastructure, from simple to complex",
         operations: "Operation of computer systems of every shape and size",

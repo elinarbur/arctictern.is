@@ -57,7 +57,7 @@ export const is = {
         html_title: "Heimasíða",
         title: "Við erum sem þokuljós á skýjuð vandamál",
         subtitle:
-            "Við hönnum, smíðum, og rekum öflug tölvukerfi sem virka hnökurlaust. Byggt á djúpri, þverfaglegri þekkingu á tölvukerfum yfir áratugaskeið.",
+            "Við hönnum, leggjum, og þjónustum rafkerfi sem virka hnökurlaust, með áratuga reynslu sem byggir á djúpri þekkingu á raf- og tölvukerfum.",
         our_services: "Okkar þjónusta",
         software: "Þróun á einföldum sem flóknum og öflugum tækniinnviðum",
         operations: "Rekstur tölvukerfa af öllum stærðum og gerðum",
