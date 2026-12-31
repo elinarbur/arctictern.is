@@ -26,6 +26,7 @@
     const BOUND_R = 16 * S; // a sphere round the pivot that holds the whole lamp
 
     const CONE = Math.tan(0.075); // the beam widens by this much per unit of length
+    const MIN_PITCH = -0.4; // how far below level the drum tilts (about 23 degrees) before its front would hit the base
     const KEY = norm([-0.55, 0.75, 0.6]); // key light: from the upper left, in front
     const LAMP_RAMP = ".,-~:;=!*#$@";
     const LIGHT_RAMP = " .:-=+*#%@";
@@ -57,7 +58,11 @@
         const pivot = [lamp[0], lamp[1] + PIVOT_Y, lamp[2]];
 
         let d = norm([aim[0] - pivot[0], aim[1] - pivot[1], -pivot[2]]);
-        if (d[1] < 0.05) d = norm([d[0], 0.05, d[2]]); // never below the horizon
+        if (d[1] < Math.sin(MIN_PITCH)) {
+            // Tilted down as far as it goes: keep the heading, cap the pitch
+            const h = Math.hypot(d[0], d[2]);
+            d = [(d[0] / h) * Math.cos(MIN_PITCH), Math.sin(MIN_PITCH), (d[2] / h) * Math.cos(MIN_PITCH)];
+        }
         const a = norm([-d[2], 0, d[0]]); // tilt axis, through both bolts
         const w = [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]];
         const f = [-a[2], 0, a[0]]; // the yoke's forward, level
@@ -176,12 +181,17 @@
         beam: "text-black/20",
         spot_behind_text: "text-black/12",
         beam_behind_text: "text-black/8",
+        hidden: "text-black",
     };
+    const REVEAL = 0.3; // how much spot it takes to show a hidden character
 
     // Rows of cells; each cell is [char, ink]. behind_text(col, row): whether text covers that cell.
-    const render = (cols, rows, aspect, aim, time, behind_text = () => false) => {
+    // hidden: a Map from cell index (row * cols + col) to a character that only shows where the spot falls on it;
+    // grid.lit counts how many of them did.
+    const render = (cols, rows, aspect, aim, time, behind_text = () => false, hidden = new Map()) => {
         const s = scene(cols, rows, aspect, aim);
         const grid = [];
+        grid.lit = 0;
         for (let row = 0; row < rows; row++) {
             const cells = [];
             for (let col = 0; col < cols; col++) {
@@ -193,6 +203,12 @@
                     continue;
                 }
                 const { spot, beam } = light(s, wp, dir, time);
+                const secret = hidden.get(row * cols + col);
+                if (secret !== undefined && spot > REVEAL) {
+                    cells.push([secret, INK.hidden]);
+                    grid.lit++;
+                    continue;
+                }
                 const i = clamp(Math.max(spot, beam), 0, 1);
                 const kind = spot >= beam ? "spot" : "beam";
                 const ink = behind_text(col, row) ? INK[kind + "_behind_text"] : INK[kind];
@@ -209,8 +225,60 @@
         rows * aspect * (0.6 + 0.2 * Math.sin(time * 0.33 + 2)),
     ];
 
+    // ---- The hidden tern ----------------------------------------------------------------------------------
+    // An arctic tern (kría) perches somewhere in the hero, seen only when the spot is on it. Lit for a moment, it
+    // takes off and flies to another perch, away from the light; it can be startled again once the light has left.
+    const TERN_PERCHED = [
+        String.raw`    _##_          `,
+        String.raw` <=='  o '-.______ `,
+        String.raw`     '-._______.=<`,
+        String.raw`         | |      `,
+    ];
+    const TERN_UP = [String.raw` \__         __/ `, String.raw`    \__ ^ __/    `, String.raw`       \V/       `];
+    const TERN_LEVEL = [String.raw`                 `, String.raw` ------<o>------ `, String.raw`       \V/       `];
+    const TERN_DOWN = [String.raw`      __^__      `, String.raw`  ___/ \V/ \___  `, String.raw` /             \ `];
+    const TERN_FLAP = [TERN_UP, TERN_LEVEL, TERN_DOWN, TERN_LEVEL];
+
+    // The sprite's characters as cell index -> char, centred on (col, row). Spaces outside the drawing are
+    // see-through; spaces inside it (between a row's first and last character) stay blank, so the bird reads as
+    // a clean shape in the light instead of picking up the spot's texture.
+    const sprite_cells = (sprite, col, row, cols, rows) => {
+        const cells = new Map();
+        const top = Math.round(row - sprite.length / 2);
+        const left = Math.round(col - sprite[0].length / 2);
+        sprite.forEach((line, y) => {
+            const first = line.search(/\S/);
+            const last = line.trimEnd().length - 1;
+            for (let x = first; x >= 0 && x <= last; x++) {
+                const r = top + y, c = left + x;
+                if (r >= 0 && r < rows && c >= 0 && c < cols) cells.set(r * cols + c, line[x]);
+            }
+        });
+        return cells;
+    };
+
+    // Whether the searchlight can light a perched tern centred on (col, row): aimed there, the spot must land on
+    // it (the beam is never aimed below the horizon, so low spots are out of reach), and nearly all of the bird
+    // must be lit and not hidden behind the lamp.
+    const reachable = (cols, rows, aspect, col, row) => {
+        const aim = [col, (rows - row) * aspect];
+        const s = scene(cols, rows, aspect, aim);
+        const hit = [s.lens[0] + s.d[0] * s.to_wall, s.lens[1] + s.d[1] * s.to_wall];
+        if (Math.hypot(hit[0] - aim[0], hit[1] - aim[1]) > 1) return false;
+        const cells = sprite_cells(TERN_PERCHED, col, row, cols, rows);
+        let lit = 0;
+        for (const i of cells.keys()) {
+            const r = Math.floor(i / cols), c = i % cols;
+            const wp = [c + 0.5, (rows - r - 0.5) * aspect];
+            const dir = norm([wp[0] - s.cam[0], wp[1] - s.cam[1], -s.cam[2]]);
+            if (march_lamp(s, dir)) return false;
+            if (light(s, wp, dir, 0).spot > REVEAL + 0.1) lit++;
+        }
+        return cells.size > 0 && lit / cells.size >= 0.9;
+    };
+
     if (typeof document === "undefined") {
-        module.exports = { render, wander };
+        module.exports = { render, wander, sprite_cells, reachable, TERN_PERCHED, TERN_FLAP };
         return;
     }
 
@@ -256,8 +324,14 @@
         cols = Math.ceil(hero.clientWidth / cell_w);
         rows = Math.ceil(hero.clientHeight / cell_h);
         map_text();
+        // Checking every perch against the scene takes a moment: do it at once the first time, and otherwise
+        // only once a resize has settled
+        clearTimeout(perch_timer);
+        if (!perches.length) find_perches();
+        else perch_timer = setTimeout(find_perches, 250);
         return true;
     };
+    let perch_timer = 0;
 
     // Which cells the hero's text, logo and links cover: every line box of every text node, plus the svgs,
     // with a cell of margin left and right
@@ -286,7 +360,96 @@
     const behind_text = (col, row) => text_cells[row * cols + col] === 1;
     document.fonts?.ready.then(() => cols && map_text()); // line boxes move once the web font arrives
 
-    const draw = (aim, time) => (pre.innerHTML = to_html(render(cols, rows, aspect, aim, time, behind_text)));
+    // ---- The hidden tern: where it can perch, and what it is doing ----------------------------------------
+    // Perches are fractions of the hero, so a resize keeps the bird where it was. A perch must leave the tern
+    // clear of text (with a margin), of the lamp and the pause button in the bottom right, and of the edges,
+    // and be somewhere the searchlight can actually light (reachable).
+    let perches = [];
+    const find_perches = () => {
+        perches = [];
+        const lamp_left = cols - LAMP_RIGHT - 30;
+        const lamp_top = rows - 30;
+        for (let fy = 0.1; fy <= 0.92; fy += 0.04) {
+            for (let fx = 0.04; fx <= 0.96; fx += 0.02) {
+                const cells = sprite_cells(TERN_PERCHED, fx * cols, fy * rows, cols, rows);
+                let ok = cells.size > 0;
+                for (const i of cells.keys()) {
+                    const row = Math.floor(i / cols), col = i % cols;
+                    if (row < 1 || row > rows - 2 || col < 2 || col > cols - 3) ok = false;
+                    else if (col >= lamp_left && row >= lamp_top) ok = false;
+                    else
+                        for (let dr = -1; dr <= 1 && ok; dr++)
+                            for (let dc = -3; dc <= 3 && ok; dc++) if (behind_text(col + dc, row + dr)) ok = false;
+                    if (!ok) break;
+                }
+                if (ok && reachable(cols, rows, aspect, fx * cols, fy * rows)) perches.push([fx, fy]);
+            }
+        }
+        if (!perches.length) tern = null;
+        else if (!tern) tern = { at: pick(perches), mode: "perched", lit_since: null, armed: true };
+        else if (tern.mode === "perched" && !perches.some((p) => Math.hypot(p[0] - tern.at[0], p[1] - tern.at[1]) < 0.03)) {
+            tern.at = pick(perches); // the layout moved under it (a resize): find a new spot
+        }
+    };
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    let tern = null;
+    let tern_found = false;
+
+    // Where the bird is drawn right now, as hidden cells for render()
+    const tern_cells = (now) => {
+        if (!tern) return new Map();
+        if (tern.mode === "perched") return sprite_cells(TERN_PERCHED, tern.at[0] * cols, tern.at[1] * rows, cols, rows);
+        const f = tern.flight;
+        const p = clamp((now - f.start) / f.duration, 0, 1);
+        const e = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p); // ease in and out
+        const bez = (a, b, c) => (1 - e) * (1 - e) * a + 2 * (1 - e) * e * b + e * e * c; // an arc through c1
+        const frame = TERN_FLAP[Math.floor(now / 110) % TERN_FLAP.length];
+        return sprite_cells(frame, bez(f.from[0], f.via[0], f.to[0]) * cols, bez(f.from[1], f.via[1], f.to[1]) * rows, cols, rows);
+    };
+
+    // After each frame: startle a lit tern, land a flying one
+    const update_tern = (now, lit, size, aim) => {
+        if (!tern) return;
+        if (tern.mode === "flying") {
+            if (now - tern.flight.start >= tern.flight.duration) {
+                tern = { at: tern.flight.to, mode: "perched", lit_since: null, armed: false };
+            }
+            return;
+        }
+        const share = size ? lit / size : 0;
+        if (share < 0.05) {
+            tern.lit_since = null;
+            tern.armed = true; // the light has left; it may be startled again
+            return;
+        }
+        if (share < 0.4) return;
+        tern.lit_since ??= now;
+        if (!tern.armed || now - tern.lit_since < 500) return;
+
+        // Off it goes, to a perch well away from the spot
+        const spot = [aim[0] / cols, 1 - aim[1] / aspect / rows];
+        const away = (p) => Math.hypot(p[0] - spot[0], (p[1] - spot[1]) * 0.5);
+        const far = perches.filter((p) => away(p) > 0.3 && Math.hypot(p[0] - tern.at[0], p[1] - tern.at[1]) > 0.15);
+        const to = far.length ? pick(far) : perches.reduce((a, b) => (away(b) > away(a) ? b : a));
+        const from = tern.at;
+        const dist = Math.hypot((to[0] - from[0]) * cols, (to[1] - from[1]) * rows * aspect);
+        const via = [(from[0] + to[0]) / 2, Math.max(0.08, Math.min(from[1], to[1]) - 0.25)]; // rise, then come down
+        tern = { mode: "flying", flight: { from, to, via, start: now, duration: clamp((dist / 45) * 1000, 1200, 3500) } };
+        if (!tern_found) {
+            tern_found = true;
+            console.log("%c🐦 Þú fannst kríuna! (You found the arctic tern.)", "font-weight:bold");
+        }
+    };
+    const land_now = () => tern?.mode === "flying" && (tern = { at: tern.flight.to, mode: "perched", lit_since: null, armed: false });
+
+    // One frame: the light, the lamp and the bird. Returns the grid, with grid.lit for the bird.
+    const draw = (aim, time, now = performance.now()) => {
+        const hidden = tern_cells(now);
+        const grid = render(cols, rows, aspect, aim, time, behind_text, hidden);
+        grid.hidden_size = hidden.size;
+        pre.innerHTML = to_html(grid);
+        return grid;
+    };
 
     // Paused: the loop stops and the lamp rests aimed at the open space between the text and the lamp.
     // Remembered between visits; with reduced motion it starts paused.
@@ -342,10 +505,14 @@
         const target = paused ? neutral() : following ? cursor : wander(cols, rows, aspect, time);
         const ease = 1 - Math.exp(-dt * (paused ? 3 : following ? 7 : 1.5));
         aim = [aim[0] + (target[0] - aim[0]) * ease, aim[1] + (target[1] - aim[1]) * ease];
-        draw(aim, time);
+        const grid = draw(aim, time, now);
+        update_tern(now, grid.lit, grid.hidden_size, aim);
 
-        // Once paused and settled, stop the loop: nothing runs until play
-        if (paused && Math.hypot(target[0] - aim[0], target[1] - aim[1]) < 0.3) return (running = false);
+        // Once paused and settled, stop the loop: nothing runs until play (and a flying tern lands at once)
+        if (paused && Math.hypot(target[0] - aim[0], target[1] - aim[1]) < 0.3) {
+            if (land_now()) draw(aim, time, now);
+            return (running = false);
+        }
         requestAnimationFrame(tick);
     };
     const start = () => {
